@@ -1,4 +1,4 @@
-<img width="913" height="295" alt="image" src="https://github.com/user-attachments/assets/ed18cdb2-1ee5-498e-8e74-17c3003c30d0" /># Plantation Simulation & Random NPC in Unreal Engine
+# Plantation Simulation & Random NPC in Unreal Engine
 
 Documentation for setting up the **Weather System** and **Random NPC-AI** in an Unreal Engine project.
 
@@ -174,14 +174,16 @@ This file handles the animation transition between **idle** and **walk**.
 ### Blueprint Class (`BP_Character`)
 <img width="913" height="513" alt="image" src="https://github.com/user-attachments/assets/f0c0e430-0d2a-4be8-a419-ec7513960b17" />
 
-> Right-click in the **Content Browser** → search for `Blueprint Class`
+-click in the **Content Browser** → search for `Blueprint Class`
 
 This is the **core component** of the Random NPC-AI.
+
 <img width="452" height="291" alt="image" src="https://github.com/user-attachments/assets/f33127e3-ff35-400f-9f92-3f0d56740af5" />
 
 **Character Mesh Setup:**
 1. Click **Mesh (Character Mesh)** in the components panel.
 2. In the details panel on the right, assign the character object to **Skeletal Mesh**.
+   
 <img width="777" height="545" alt="image" src="https://github.com/user-attachments/assets/f477e182-55ad-439b-ab08-733d44f9073b" />
 
 **Character Movement Setup:**
@@ -192,6 +194,8 @@ This is the **core component** of the Random NPC-AI.
 
 
 **Random AI Move Setup (in Event Graph):**
+
+<img width="913" height="475" alt="image" src="https://github.com/user-attachments/assets/21aab228-a736-4365-9088-a595424dcb24" />
 
 
 1. Create the following nodes:
@@ -206,11 +210,19 @@ This is the **core component** of the Random NPC-AI.
 
 ### NavMesh Bounds Volume
 
+<img width="614" height="192" alt="image" src="https://github.com/user-attachments/assets/a997549d-e234-42b4-bfea-93d62d4b95b9" />
+
 **NavMeshBoundsVolume** is used to define the area in which NPCs can navigate on the map.
+
+<img width="913" height="398" alt="image" src="https://github.com/user-attachments/assets/aa2b1de6-af7d-433b-a11b-9f4d67ba328c" />
 
 **How to add it:**
 1. Go to **Place Actors** → search for `NavMeshBoundsVolume`.
 2. Place it in the map and adjust its size to cover the desired area.
+
+<img width="913" height="513" alt="image" src="https://github.com/user-attachments/assets/4ed91b58-1a70-47ee-bf67-4a00953fa28a" />
+<img width="913" height="513" alt="image" src="https://github.com/user-attachments/assets/15432d62-a222-467a-83f7-faf4fd9f201d" />
+
 
 **Color Guide:**
 | Color | Description |
