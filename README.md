@@ -1,4 +1,4 @@
-# Plantation Simulation & Random NPC in Unreal Engine
+<img width="913" height="295" alt="image" src="https://github.com/user-attachments/assets/ed18cdb2-1ee5-498e-8e74-17c3003c30d0" /># Plantation Simulation & Random NPC in Unreal Engine
 
 Documentation for setting up the **Weather System** and **Random NPC-AI** in an Unreal Engine project.
 
@@ -35,11 +35,11 @@ Documentation for setting up the **Weather System** and **Random NPC-AI** in an 
 
 | Clear Afternoon | Cloudy Afternoon |
 |---|---|
-|<img width="413" height="225" alt="image" src="https://github.com/user-attachments/assets/ee008ea1-b3a8-4143-877f-a94bbc2da4b9" />| ![Uploading image.png…]()|
+|<img width="413" height="225" alt="image" src="https://github.com/user-attachments/assets/ee008ea1-b3a8-4143-877f-a94bbc2da4b9" />| <img width="413" height="225" alt="image" src="https://github.com/user-attachments/assets/27d600e3-2341-4fd9-a755-faf9ea9d7abc" />|
 
 | Clear Evening | Cloudy Evening |
 |---|---|
-| ![Clear Evening](placeholder | ![Cloudy Evening](placeholder) |
+|<img width="413" height="227" alt="image" src="https://github.com/user-attachments/assets/5eff8d49-70dc-4115-bdc4-1993691d81f6" /> | <img width="413" height="224" alt="image" src="https://github.com/user-attachments/assets/11d6dd10-2650-44cd-b9cc-3e2d19e4748a" />|
 
 ---
 
@@ -52,7 +52,10 @@ The two main components for configuring weather are **Light Source** and **Sky S
 Use the **Transform** component's **Rotation** variable to control the direction of sunlight.
 
 - **Intensity** — Controls the brightness of the sunlight. Higher values produce brighter light; lower values dim it.
+<img width="855" height="267" alt="image" src="https://github.com/user-attachments/assets/c1b811f1-be21-49ac-b82b-0ea9fdd7304f" />
+
 - **Light Color** — Used to change the color of the sun.
+<img width="844" height="761" alt="image" src="https://github.com/user-attachments/assets/c1dc0abe-c987-4b94-8181-2bff3dc2fd43" />
 
 ### Sky Sphere
 
@@ -68,24 +71,29 @@ Sky Sphere handles the visual appearance of the sky and clouds. Key variables to
 | Cloud Color | Optional — color of the clouds |
 
 > ⚠️ **Note:** `Sun Height` does **not** change the direction of sunlight — it only affects the visual representation of the time of day.
+<img width="569" height="914" alt="image" src="https://github.com/user-attachments/assets/6ee82e06-0830-456a-86be-0a18c8096e27" />
 
 ---
 
-## 🧍 Random NPC
+## Random NPC
 
 ### Character & Animation Preparation
 
 The NPC character uses two animations:
 - **Idle** — Standing still animation
 - **Walk** — Walking animation
+<img width="913" height="295" alt="image" src="https://github.com/user-attachments/assets/c2d4c6ca-c35d-48bb-a5dd-0ef13f1bf6c8" />
 
 Both animations will be used to control character movement in Unreal Engine.
+<img width="912" height="1105" alt="image" src="https://github.com/user-attachments/assets/ffb9f60e-b37e-4f64-b624-5fbdd65ee4a0" />
+<img width="913" height="876" alt="image" src="https://github.com/user-attachments/assets/005a5fe1-361c-4cb0-937f-d9c243bcb11e" />
 
 ---
 
 ### Exporting from Blender to Unreal
 
 Once the character and animations are ready, export the object to Unreal Engine with the following settings:
+<img width="659" height="867" alt="image" src="https://github.com/user-attachments/assets/ba510d21-9302-49cc-98e7-851a9fc31188" />
 
 **Armature Group:**
 - ❌ Disable **Add Leaf Bones**
@@ -106,20 +114,26 @@ Once the character and animations are ready, export the object to Unreal Engine 
 ---
 
 ### Creating the Random NPC-AI
+<img width="913" height="165" alt="image" src="https://github.com/user-attachments/assets/fa33e942-aceb-484b-8afd-d87f5a51a212" />
 
 There are **3 files** required to build the NPC-AI:
 
 1. [Blend Shape ID](#blend-shape-id-blend_spid)
 2. [Animation Blueprint](#animation-blueprint-bp_animate)
 3. [Blueprint Class](#blueprint-class-bp_character)
+<img width="352" height="158" alt="image" src="https://github.com/user-attachments/assets/c412ce41-02a0-4ced-8a1a-7b85241b4b6c" />
 
 ---
 
 ### Blend Shape ID (`Blend_spID`)
+<img width="352" height="158" alt="image" src="https://github.com/user-attachments/assets/efd297fa-0c11-4044-8a6f-4c7430f83804" />
 
 > Right-click in the **Content Browser** → search for `Blend Shape ID`
 
 This file handles the animation transition between **idle** and **walk**.
+<img width="562" height="368" alt="image" src="https://github.com/user-attachments/assets/aa9dd949-b62e-4e67-9d0a-7b6c295377db" />
+<img width="913" height="385" alt="image" src="https://github.com/user-attachments/assets/f623e02e-28dd-42bd-ae08-f49fcf377d2e" />
+
 
 **Steps:**
 1. Change the **Name** and **Maximum Axis Value** variables (adjust as needed).
@@ -131,8 +145,10 @@ This file handles the animation transition between **idle** and **walk**.
 ---
 
 ### Animation Blueprint (`BP_Animate`)
+<img width="623" height="369" alt="image" src="https://github.com/user-attachments/assets/74142bac-dd07-4bc9-ac29-54ce76e42b61" />
 
 > Right-click in the **Content Browser** → search for `Animation Blueprint`
+<img width="913" height="372" alt="image" src="https://github.com/user-attachments/assets/466392d1-9188-48aa-b7fc-264b9453a5e5" />
 
 **In the Event Graph:**
 
@@ -142,25 +158,31 @@ This file handles the animation transition between **idle** and **walk**.
    - **Variable Type:** `Float`
 3. Drag the `Speed` variable into the graph → select **Set Speed** → connect it.
 4. Compile and Save.
+<img width="600" height="509" alt="image" src="https://github.com/user-attachments/assets/293a1fca-a1d1-4ee5-84e1-8fb0b35aa198" />
 
 **In the AnimGraph:**
+<img width="913" height="242" alt="image" src="https://github.com/user-attachments/assets/cf9d87c1-6491-492a-a83c-3fafb70f1e30" />
 
 1. Add the `Speed` variable using **Get Speed**.
 2. Connect the **Blend Shape ID** created earlier.
 3. Arrange the nodes accordingly.
 4. Compile and Save.
+<img width="291" height="448" alt="image" src="https://github.com/user-attachments/assets/ae094e8e-98e7-4c08-92d1-20ae822c0924" />
 
 ---
 
 ### Blueprint Class (`BP_Character`)
+<img width="913" height="513" alt="image" src="https://github.com/user-attachments/assets/f0c0e430-0d2a-4be8-a419-ec7513960b17" />
 
 > Right-click in the **Content Browser** → search for `Blueprint Class`
 
 This is the **core component** of the Random NPC-AI.
+<img width="452" height="291" alt="image" src="https://github.com/user-attachments/assets/f33127e3-ff35-400f-9f92-3f0d56740af5" />
 
 **Character Mesh Setup:**
 1. Click **Mesh (Character Mesh)** in the components panel.
 2. In the details panel on the right, assign the character object to **Skeletal Mesh**.
+<img width="777" height="545" alt="image" src="https://github.com/user-attachments/assets/f477e182-55ad-439b-ab08-733d44f9073b" />
 
 **Character Movement Setup:**
 1. Click **Character Movement** in the components panel.
@@ -168,7 +190,9 @@ This is the **core component** of the Random NPC-AI.
 3. Set the value to `150.0` (matching the value set in Blend Shape ID).
 4. Compile and Save.
 
+
 **Random AI Move Setup (in Event Graph):**
+
 
 1. Create the following nodes:
    - **GetRandomReachablePointInRadius** → set `Radius` to `2000`
