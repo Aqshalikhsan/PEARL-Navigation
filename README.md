@@ -27,8 +27,7 @@ Documentation for setting up the **Weather System** and **Random NPC-AI** in an 
 | Random Spacing | Standard Plantation | Identical Rows |
 |---|---|---|
 | <img width="248" height="248" alt="image" src="https://github.com/user-attachments/assets/0e890a39-5591-4999-87cf-9fa4fe5f8ee8" />| <img width="248" height="248" alt="image" src="https://github.com/user-attachments/assets/3ef40ba7-09cf-42bb-9c33-051c8989a8bb" /> | <img width="248" height="248" alt="image" src="https://github.com/user-attachments/assets/9c157de9-6597-4fb3-b72a-c9659d537ef2" />|
-| <img width="266" height="149" alt="image" src="https://github.com/user-attachments/assets/3dc5e401-bd5f-4ac8-a16f-90e14d82993c" />| <img width="266" height="149" alt="image" src="https://github.com/user-attachments/assets/02ed3709-090b-4adf-8d2b-2e162a2849b9" />
-> | <img width="266" height="149" alt="image" src="https://github.com/user-attachments/assets/cac1b5f5-c6a7-40b4-81ba-bba954dab813" />|
+| <img width="266" height="149" alt="image" src="https://github.com/user-attachments/assets/3dc5e401-bd5f-4ac8-a16f-90e14d82993c" />| <img width="266" height="149" alt="image" src="https://github.com/user-attachments/assets/02ed3709-090b-4adf-8d2b-2e162a2849b9" />| <img width="266" height="149" alt="image" src="https://github.com/user-attachments/assets/cac1b5f5-c6a7-40b4-81ba-bba954dab813" />|
 
 ---
 
