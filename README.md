@@ -31,19 +31,19 @@ Documentation for setting up the **Weather System** and **Random NPC-AI** in an 
 
 ---
 
-## 📸 Weather Documentation
+## Weather Documentation
 
 | Clear Afternoon | Cloudy Afternoon |
 |---|---|
-| ![Clear Afternoon](placeholder) | ![Cloudy Afternoon](placeholder) |
+|<img width="413" height="225" alt="image" src="https://github.com/user-attachments/assets/ee008ea1-b3a8-4143-877f-a94bbc2da4b9" />| ![Uploading image.png…]()|
 
 | Clear Evening | Cloudy Evening |
 |---|---|
-| ![Clear Evening](placeholder) | ![Cloudy Evening](placeholder) |
+| ![Clear Evening](placeholder | ![Cloudy Evening](placeholder) |
 
 ---
 
-## ⚙️ Weather Settings
+## Weather Settings
 
 The two main components for configuring weather are **Light Source** and **Sky Sphere**.
 
