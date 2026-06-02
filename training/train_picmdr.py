@@ -138,18 +138,18 @@ def train(cfg_path: str):
     depth_net = build_depth_net(cfg).to(device)
     m = cfg["model"]
     picmdr = PICMDR(
-        depth_net             = depth_net,
-        fx                    = m.get("focal_length", 320.0),
-        fy                    = m.get("focal_length", 320.0),
-        cx                    = m.get("cx", 320.0),
-        cy                    = m.get("cy", 240.0),
-        width                 = m.get("image_width",  640),
-        height                = m.get("image_height", 480),
-        refinement_step       = m.get("refinement_step",        0.01),
-        confidence_beta       = m.get("confidence_beta",         5.0),
-        confidence_threshold  = m.get("confidence_threshold",    0.5),
-        refinement_iterations = m.get("refinement_iterations",     3),
-        depth_output_dim      = 64,
+        depth_net=depth_net,
+        fx=m.get("focal_length", 320.0),
+        fy=m.get("focal_length", 320.0),
+        cx=m.get("cx", 320.0),
+        cy=m.get("cy", 240.0),
+        width=m.get("image_width", 640),
+        height=m.get("image_height", 480),
+        refinement_step=m.get("refinement_step", 0.01),
+        confidence_beta=m.get("confidence_beta", 5.0),
+        confidence_threshold=m.get("confidence_threshold", 0.5),
+        refinement_iterations=m.get("refinement_iterations", 3),
+        depth_output_dim=64,
     ).to(device)
 
     # Optimizer
