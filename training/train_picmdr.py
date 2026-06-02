@@ -59,7 +59,7 @@ class DepthPairDataset(Dataset):
             img = np.zeros((self.img_h, self.img_w, 3), np.uint8)
         img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         img = cv2.resize(img, (self.img_w, self.img_h))
-        t   = torch.from_numpy(img).permute(2, 0, 1).float() / 255.0
+        t = torch.from_numpy(img).permute(2, 0, 1).float() / 255.0
         # ImageNet normalize
         mean = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
         std  = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
@@ -81,10 +81,10 @@ class DepthPairDataset(Dataset):
 # ─────────────────────────────────────────────────────────────────────────────
 def depth_metrics(pred: torch.Tensor, gt: torch.Tensor):
     """Compute Abs Rel, RMSE, delta<1.25, scale consistency error."""
-    mask   = gt > 0.1
-    p      = pred[mask].clamp(1e-3)
-    g      = gt[mask]
-
+    mask = gt > 0.1
+    p = pred[mask].clamp(1e-3)
+    g = gt[mask]
+  
     abs_rel = ((p - g).abs() / g).mean().item()
     rmse    = ((p - g) ** 2).mean().sqrt().item()
 
@@ -153,17 +153,16 @@ def train(cfg_path: str):
     ).to(device)
 
     # Optimizer
-    lr  = cfg["training"]["learning_rate"]
-    wd  = cfg["training"]["weight_decay"]
+    lr = cfg["training"]["learning_rate"]
+    wd = cfg["training"]["weight_decay"]
     opt = optim.AdamW(picmdr.parameters(), lr=lr, weight_decay=wd)
     sched = optim.lr_scheduler.StepLR(
         opt,
         step_size = cfg["training"].get("lr_step_size", 10),
         gamma     = cfg["training"].get("lr_gamma",      0.5)
     )
-
-    w_repr  = cfg["training"].get("loss_reproj_weight",    1.0)
-    w_smth  = cfg["training"].get("loss_smoothness_weight",0.1)
+    w_repr = cfg["training"].get("loss_reproj_weight", 1.0)
+    w_smth = cfg["training"].get("loss_smoothness_weight", 0.1)
 
     logger   = TrainLogger(cfg["logging"]["log_dir"], tag="PI-CMDR")
     save_dir = cfg["checkpoint"]["save_dir"]
@@ -193,10 +192,14 @@ def train(cfg_path: str):
                 L_smooth = dx + dy
 
                 # Supervised depth loss (if GT available)
-                mask = depth_gt > 0.1
-                L_gt = nn.functional.l1_loss(D_refined[mask], depth_gt[mask]) \
-                       if mask.sum() > 0 else torch.tensor(0.0, device=device)
 
+                mask = depth_gt > 0.1
+                L_gt = (
+                    nn.functional.l1_loss(D_refined[mask], depth_gt[mask])
+                    if mask.sum() > 0
+                    else torch.tensor(0.0, device=device)
+                )
+              
                 loss = w_repr * L_reproj + w_smth * L_smooth + L_gt
                 loss.backward()
                 nn.utils.clip_grad_norm_(picmdr.parameters(), 1.0)
