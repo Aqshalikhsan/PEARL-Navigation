@@ -21,10 +21,7 @@ import argparse
 import os
 import signal
 import sys
-import threading
 import time
-
-import numpy as np
 import torch
 import yaml
 
