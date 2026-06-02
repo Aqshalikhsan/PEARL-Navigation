@@ -1,0 +1,46 @@
+# ============================================================
+# AirSim / UE4.27 Environment Configuration
+# ============================================================
+
+connection:
+  host: "127.0.0.1"
+  port: 41451
+  vehicle_name: "PearNav_Drone"
+  timeout_sec: 10
+
+camera:
+  name: "front_center"
+  image_type_rgb: 0                 # Scene (RGB)
+  image_type_depth: 2               # DepthPerspective
+  width: 640
+  height: 480
+  fov_degrees: 90
+
+drone:
+  max_forward_speed: 2.5            # m/s
+  max_yaw_rate: 120.0               # deg/s
+  max_roll_pitch_deg: 30.0
+  takeoff_altitude: -2.5            # AirSim NED, negative = up
+  hover_altitude: -2.5
+
+environment:
+  area_size: 50.0                   # 50m x 50m
+  wind_speed_min: 0.0
+  wind_speed_max: 5.0
+  wind_randomize: true
+  dynamic_canopy: false             # enable for canopy motion scenario
+
+  # Mission types: "basic_pollination" / "free_navigation" / "complex"
+  mission_type: "free_navigation"
+
+  # Spawn configurations per mission
+  spawn_positions:
+    basic_pollination:
+      start: [0.0, -40.0, -2.5]
+      goal:  [0.0,  40.0, -2.5]
+    free_navigation:
+      start: [-20.0, -40.0, -2.5]
+      goal:  [20.0,   40.0, -2.5]
+    complex:
+      start: [-20.0, -40.0, -2.5]
+      goal:  [20.0,   40.0, -2.5]
