@@ -6,26 +6,23 @@ Run:
     python training/train_ppo.py --config configs/config_ppo.yaml
 """
 
+from training.logger import TrainLogger
+from training.pget import PGETMonitor
+from training.curriculum import LPCScheduler
+from envs.airsim_env import AirSimEnv
+from perception.depth_nets.depthanything_wrapper import DepthAnythingWrapper
+from perception.picmdr import PICMDR
+from policy.ppo_agent import PEARLNavAgent
+from collections import deque
+import yaml
+import numpy as np
+import torch.optim as optim
+import torch.nn as nn
+import torch
 import argparse
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-import torch
-import torch.nn as nn
-import torch.optim as optim
-import numpy as np
-import yaml
-from collections import deque
-from tqdm import tqdm
-
-from policy.ppo_agent    import PEARLNavAgent
-from perception.picmdr   import PICMDR
-from perception.depth_nets.depthanything_wrapper import DepthAnythingWrapper
-from envs.airsim_env     import AirSimEnv
-from training.curriculum import LPCScheduler
-from training.pget       import PGETMonitor
-from training.logger     import TrainLogger
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -39,13 +36,13 @@ class RolloutBuffer:
         self.reset()
 
     def reset(self):
-        self.states    = []
-        self.actions   = []
-        self.rewards   = []
+        self.states = []
+        self.actions = []
+        self.rewards = []
         self.log_probs = []
-        self.values    = []
-        self.dones     = []
-        self.ptr       = 0
+        self.values = []
+        self.dones = []
+        self.ptr = 0
 
     def add(self, state, action, reward, log_prob, value, done):
         self.states.append(state.detach().cpu())
@@ -59,28 +56,33 @@ class RolloutBuffer:
     def is_full(self):
         return self.ptr >= self.L
 
-    def compute_returns(self, last_value: float, gamma: float, gae_lambda: float):
+    def compute_returns(
+            self,
+            last_value: float,
+            gamma: float,
+            gae_lambda: float):
         """Compute GAE advantages and returns."""
         T = len(self.rewards)
         advantages = np.zeros(T, dtype=np.float32)
-        gae        = 0.0
-        vals_np    = np.array([v.item() for v in self.values] + [last_value])
+        gae = 0.0
+        vals_np = np.array([v.item() for v in self.values] + [last_value])
 
         for t in reversed(range(T)):
-            delta = self.rewards[t] + gamma * vals_np[t+1] * (1 - self.dones[t]) - vals_np[t]
-            gae   = delta + gamma * gae_lambda * (1 - self.dones[t]) * gae
+            delta = self.rewards[t] + gamma * \
+                vals_np[t + 1] * (1 - self.dones[t]) - vals_np[t]
+            gae = delta + gamma * gae_lambda * (1 - self.dones[t]) * gae
             advantages[t] = gae
 
         returns = advantages + vals_np[:T]
         self.advantages = torch.from_numpy(advantages)
-        self.returns    = torch.from_numpy(returns)
+        self.returns = torch.from_numpy(returns)
 
     def get_batches(self, batch_size: int):
         """Yield mini-batches for PPO update."""
-        T    = self.ptr
+        T = self.ptr
         idxs = np.random.permutation(T)
-        states    = torch.stack(self.states)
-        actions   = torch.stack(self.actions)
+        states = torch.stack(self.states)
+        actions = torch.stack(self.actions)
         log_probs = torch.stack(self.log_probs)
 
         for start in range(0, T, batch_size):
@@ -106,8 +108,8 @@ def load_perception_weights(agent: PEARLNavAgent, cfg: dict, device):
         state = ck.get("model", ck)
         haauq_state = {k.replace("haauq.", ""): v
                        for k, v in state.items() if "haauq" in k}
-        cnn_state   = {k.replace("cnn.", ""): v
-                       for k, v in state.items() if k.startswith("cnn.")}
+        cnn_state = {k.replace("cnn.", ""): v
+                     for k, v in state.items() if k.startswith("cnn.")}
         if haauq_state:
             agent.haauq.load_state_dict(haauq_state, strict=False)
         if cnn_state:
@@ -115,7 +117,8 @@ def load_perception_weights(agent: PEARLNavAgent, cfg: dict, device):
         print(f"[train_ppo] Loaded HAA-UQ from {haauq_ckpt}")
 
     picmdr_ckpt = pw.get("picmdr_checkpoint", "")
-    if picmdr_ckpt and os.path.exists(picmdr_ckpt) and agent.picmdr is not None:
+    if picmdr_ckpt and os.path.exists(
+            picmdr_ckpt) and agent.picmdr is not None:
         ck = torch.load(picmdr_ckpt, map_location=device)
         agent.picmdr.load_state_dict(ck.get("model", ck), strict=False)
         print(f"[train_ppo] Loaded PI-CMDR from {picmdr_ckpt}")
@@ -123,7 +126,7 @@ def load_perception_weights(agent: PEARLNavAgent, cfg: dict, device):
     freeze = pw.get("freeze_perception", False)
     if freeze:
         for p in list(agent.cnn.parameters()) + \
-                 list(agent.haauq.parameters()):
+                list(agent.haauq.parameters()):
             p.requires_grad_(False)
         print("[train_ppo] Perception backbone frozen.")
 
@@ -131,9 +134,9 @@ def load_perception_weights(agent: PEARLNavAgent, cfg: dict, device):
 # ─────────────────────────────────────────────────────────────────────────────
 def preprocess_obs(obs: np.ndarray, device) -> torch.Tensor:
     """Convert H×W×3 uint8 ndarray to (1,3,H,W) float32 normalized tensor."""
-    t    = torch.from_numpy(obs).permute(2, 0, 1).float() / 255.0
+    t = torch.from_numpy(obs).permute(2, 0, 1).float() / 255.0
     mean = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
-    std  = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
+    std = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
     return ((t - mean) / std).unsqueeze(0).to(device)
 
 
@@ -161,19 +164,19 @@ def train(cfg_path: str):
     depth_net = DepthAnythingWrapper(pretrained=True).to(device)
     m_cfg = cfg.get("configs", {}).get("camera", {})
     picmdr = PICMDR(
-        depth_net  = depth_net,
-        fx = m_cfg.get("focal_length", 320.0),
-        fy = m_cfg.get("focal_length", 320.0),
-        cx = m_cfg.get("cx", 320.0),
-        cy = m_cfg.get("cy", 240.0),
+        depth_net=depth_net,
+        fx=m_cfg.get("focal_length", 320.0),
+        fy=m_cfg.get("focal_length", 320.0),
+        cx=m_cfg.get("cx", 320.0),
+        cy=m_cfg.get("cy", 240.0),
     ).to(device)
     agent.set_depth_net(picmdr)
 
     load_perception_weights(agent, cfg, device)
 
     # ── Optimizers ───────────────────────────────────────────────────────
-    ppo_cfg    = cfg["ppo"]
-    actor_opt  = optim.Adam(
+    ppo_cfg = cfg["ppo"]
+    actor_opt = optim.Adam(
         list(agent.actor.parameters()) +
         list(agent.lstm_belief.parameters()) +
         list(agent.cnn.parameters()) +
@@ -183,7 +186,7 @@ def train(cfg_path: str):
     critic_opt = optim.Adam(agent.critic.parameters(), lr=ppo_cfg["critic_lr"])
 
     # ── LPC + PGET ───────────────────────────────────────────────────────
-    lpc  = LPCScheduler(cfg)
+    lpc = LPCScheduler(cfg)
     pget = PGETMonitor(cfg)
 
     # ── Rollout buffer ───────────────────────────────────────────────────
@@ -192,51 +195,51 @@ def train(cfg_path: str):
                            cfg["policy"]["action_dim"], device)
 
     # ── Logging / checkpoints ────────────────────────────────────────────
-    logger   = TrainLogger(cfg["logging"]["log_dir"], tag="PPO")
+    logger = TrainLogger(cfg["logging"]["log_dir"], tag="PPO")
     save_dir = cfg["checkpoint"]["save_dir"]
     os.makedirs(save_dir, exist_ok=True)
 
     # ── Training state ───────────────────────────────────────────────────
-    max_eps     = ppo_cfg.get("max_episodes",          2000)
-    gamma       = ppo_cfg.get("gamma",                  0.99)
-    gae_lambda  = ppo_cfg.get("gae_lambda",             0.95)
-    clip_ratio  = ppo_cfg.get("clip_ratio",              0.2)
-    ent_coef    = ppo_cfg.get("entropy_coef",            0.01)
-    val_coef    = ppo_cfg.get("value_loss_coef",         0.5)
-    max_grad    = ppo_cfg.get("max_grad_norm",           0.5)
-    upd_epochs  = ppo_cfg.get("update_epochs",            10)
-    mini_bs     = ppo_cfg.get("mini_batch_size",          64)
+    max_eps = ppo_cfg.get("max_episodes", 2000)
+    gamma = ppo_cfg.get("gamma", 0.99)
+    gae_lambda = ppo_cfg.get("gae_lambda", 0.95)
+    clip_ratio = ppo_cfg.get("clip_ratio", 0.2)
+    ent_coef = ppo_cfg.get("entropy_coef", 0.01)
+    val_coef = ppo_cfg.get("value_loss_coef", 0.5)
+    max_grad = ppo_cfg.get("max_grad_norm", 0.5)
+    upd_epochs = ppo_cfg.get("update_epochs", 10)
+    mini_bs = ppo_cfg.get("mini_batch_size", 64)
 
-    ep_rewards  = deque(maxlen=100)
-    ep_successes= deque(maxlen=100)
-    best_sr     = 0.0
+    ep_rewards = deque(maxlen=100)
+    ep_successes = deque(maxlen=100)
+    best_sr = 0.0
     global_step = 0
 
     # ── Main loop ────────────────────────────────────────────────────────
     for episode in range(1, max_eps + 1):
         obs, _ = env.reset()
         hidden = None
-        obs_tensor   = preprocess_obs(obs, device)
-        prev_action  = torch.zeros(1, 2, device=device)
-        ep_reward    = 0.0
+        obs_tensor = preprocess_obs(obs, device)
+        prev_action = torch.zeros(1, 2, device=device)
+        ep_reward = 0.0
         done = False
         pget.reset()
-        ep_obs_next  = None
+        ep_obs_next = None
 
         while not done:
             with torch.no_grad():
                 action, log_prob, value, hidden, extras = agent.act(
                     obs_tensor,
-                    obs_next    = ep_obs_next,
-                    action_prev = prev_action,
-                    hidden      = hidden,
+                    obs_next=ep_obs_next,
+                    action_prev=prev_action,
+                    hidden=hidden,
                 )
 
             # Compute ambiguity A_t for LPC/PGET
             sigma_mean = extras["sigma_t"].abs().mean().item()
-            C_bar      = extras["C_bar"].mean().item()
-            A_t        = lpc.compute_ambiguity(sigma_mean, C_bar)
-            delta_h    = extras["delta_h"].mean().item()
+            C_bar = extras["C_bar"].mean().item()
+            A_t = lpc.compute_ambiguity(sigma_mean, C_bar)
+            delta_h = extras["delta_h"].mean().item()
             lpc.record(A_t)
 
             # Step environment
@@ -245,10 +248,11 @@ def train(cfg_path: str):
 
             # Add uncertainty reward component to reward
             action_norm = float(np.linalg.norm(action_np))
-            r_unc       = -cfg.get("reward", {}).get("lambda_u", 0.2) * A_t * action_norm
-            reward      += r_unc
+            r_unc = -cfg.get("reward", {}).get("lambda_u",
+                                               0.2) * A_t * action_norm
+            reward += r_unc
 
-            ep_reward  += reward
+            ep_reward += reward
             global_step += 1
 
             # Store in rollout buffer
@@ -262,9 +266,9 @@ def train(cfg_path: str):
             if pget_trunc:
                 done = True
 
-            obs_tensor   = preprocess_obs(obs_next_np, device)
-            ep_obs_next  = obs_tensor.clone()
-            prev_action  = action.detach()
+            obs_tensor = preprocess_obs(obs_next_np, device)
+            ep_obs_next = obs_tensor.clone()
+            prev_action = action.detach()
 
             # Update reward A_t for env
             env.reward_fn.lambda_u  # no-op
@@ -277,20 +281,27 @@ def train(cfg_path: str):
 
                 # PPO update
                 for _ in range(upd_epochs):
-                    for (st, at, old_lp, adv, ret) in buffer.get_batches(mini_bs):
+                    for (
+                        st,
+                        at,
+                        old_lp,
+                        adv,
+                            ret) in buffer.get_batches(mini_bs):
                         adv = (adv - adv.mean()) / (adv.std() + 1e-8)
 
                         mean_act, log_std = agent.actor(st)
-                        std  = log_std.exp()
+                        std = log_std.exp()
                         dist = torch.distributions.Normal(mean_act, std)
-                        new_lp  = dist.log_prob(at).sum(-1)
+                        new_lp = dist.log_prob(at).sum(-1)
                         entropy = dist.entropy().sum(-1).mean()
-                        ratio   = (new_lp - old_lp).exp()
+                        ratio = (new_lp - old_lp).exp()
 
                         # Clipped PPO objective (Eq. 44)
                         surr1 = ratio * adv
-                        surr2 = ratio.clamp(1 - clip_ratio, 1 + clip_ratio) * adv
-                        actor_loss = -torch.min(surr1, surr2).mean() - ent_coef * entropy
+                        surr2 = ratio.clamp(
+                            1 - clip_ratio, 1 + clip_ratio) * adv
+                        actor_loss = - \
+                            torch.min(surr1, surr2).mean() - ent_coef * entropy
 
                         actor_opt.zero_grad()
                         actor_loss.backward()
@@ -301,12 +312,13 @@ def train(cfg_path: str):
                         val_loss = val_coef * ((val_pred - ret) ** 2).mean()
                         critic_opt.zero_grad()
                         val_loss.backward()
-                        nn.utils.clip_grad_norm_(agent.critic.parameters(), max_grad)
+                        nn.utils.clip_grad_norm_(
+                            agent.critic.parameters(), max_grad)
                         critic_opt.step()
 
-                        logger.record("ppo/actor_loss",  actor_loss.item())
+                        logger.record("ppo/actor_loss", actor_loss.item())
                         logger.record("ppo/critic_loss", val_loss.item())
-                        logger.record("ppo/entropy",     entropy.item())
+                        logger.record("ppo/entropy", entropy.item())
 
                 buffer.reset()
 
@@ -318,17 +330,22 @@ def train(cfg_path: str):
         new_kappa = lpc.step()
         env.set_difficulty(new_kappa)
 
-        sr_100  = float(np.mean(ep_successes)) * 100
+        sr_100 = float(np.mean(ep_successes)) * 100
         avg_rew = float(np.mean(ep_rewards))
 
-        logger.record("episode/reward",       ep_reward)
+        logger.record("episode/reward", ep_reward)
         logger.record("episode/success_rate", sr_100)
-        logger.record("lpc/kappa",            new_kappa)
-        logger.record("pget/truncated",       float(pget.was_truncated()))
+        logger.record("lpc/kappa", new_kappa)
+        logger.record("pget/truncated", float(pget.was_truncated()))
 
         if episode % cfg["logging"].get("log_every", 10) == 0:
             logger.dump(step=episode)
-            print(f"  Ep {episode:5d} | Rew={avg_rew:8.1f} | SR={sr_100:.1f}% | kappa={new_kappa:.2f}")
+            print(
+                f"  Ep {
+                    episode:5d} | Rew={
+                    avg_rew:8.1f} | SR={
+                    sr_100:.1f}% | kappa={
+                    new_kappa:.2f}")
 
         # Checkpoint
         save_every = cfg["checkpoint"].get("save_every", 100)
@@ -341,8 +358,8 @@ def train(cfg_path: str):
 
         if sr_100 > best_sr:
             best_sr = sr_100
-            torch.save({"episode": episode, "model": agent.state_dict(), "sr": sr_100},
-                       os.path.join(save_dir, "best_policy.pth"))
+            torch.save({"episode": episode, "model": agent.state_dict(
+            ), "sr": sr_100}, os.path.join(save_dir, "best_policy.pth"))
             print(f"  ✓ Best policy saved (SR={best_sr:.1f}%)")
 
     env.close()
@@ -352,14 +369,16 @@ def train(cfg_path: str):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config",       default="configs/config_ppo.yaml")
-    parser.add_argument("--airsim_config",default="configs/config_airsim.yaml")
+    parser.add_argument("--config", default="configs/config_ppo.yaml")
+    parser.add_argument(
+        "--airsim_config",
+        default="configs/config_airsim.yaml")
     args = parser.parse_args()
     # Inject airsim config path
     with open(args.config) as f:
         cfg_check = yaml.safe_load(f)
     cfg_check["airsim_config"] = args.airsim_config
-    import tempfile, json
+    import tempfile
     with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as tmp:
         yaml.dump(cfg_check, tmp)
         tmp_path = tmp.name
