@@ -13,10 +13,9 @@ import cv2
 from glob import glob
 from tqdm import tqdm
 
-from perception.picmdr                         import PICMDR
-from perception.depth_nets.midas_wrapper       import MiDaSWrapper
-from perception.depth_nets.depthanything_wrapper import DepthAnythingWrapper
-from training.logger                           import TrainLogger
+from perception.picmdr import PICMDR
+from perception.depth_nets.midas_wrapper import MiDaSWrapper
+from training.logger import TrainLogger
 
 
 # ─────────────────────────────────────────────────────────────────────────────
