@@ -1,13 +1,3 @@
-"""
-Stage 2: PI-CMDR Depth Refinement Training.
-
-Self-supervised training using AirSim frame pairs + ground-truth depth
-from DepthPerspective sensor.
-
-Run:
-    python training/train_picmdr.py --config configs/config_picmdr.yaml
-"""
-
 import argparse
 import os
 import sys
