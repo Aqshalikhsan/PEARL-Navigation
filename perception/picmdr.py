@@ -9,7 +9,6 @@ Implements Algorithm 2 from the paper:
   5. Depth descriptor: d_t = GlobalAvgPool(D~_t ⊙ C_t)
 """
 
-import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -55,7 +54,6 @@ class DepthProjector(nn.Module):
         Returns:
             pts3d: (B, 3, H, W)
         """
-        B = depth.size(0)
         X = (self.grid_u - self.cx) / self.fx * depth.squeeze(1)  # (B,H,W)
         Y = (self.grid_v - self.cy) / self.fy * depth.squeeze(1)
         Z = depth.squeeze(1)
