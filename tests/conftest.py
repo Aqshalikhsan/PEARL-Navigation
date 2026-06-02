@@ -50,8 +50,14 @@ def _make_airsim_stub():
 sys.modules.setdefault("airsim", _make_airsim_stub())
 
 # Also stub heavy optional deps that may be absent in CPU CI
-for _mod in ["pymavlink", "pymavlink.dialects", "pymavlink.dialects.v20",
-             "pymavlink.dialects.v20.ardupilotmega", "serial", "wandb"]:
+for _mod in [
+    "pymavlink",
+    "pymavlink.dialects",
+    "pymavlink.dialects.v20",
+    "pymavlink.dialects.v20.ardupilotmega",
+    "serial",
+    "wandb",
+]:
     sys.modules.setdefault(_mod, MagicMock())
 
 

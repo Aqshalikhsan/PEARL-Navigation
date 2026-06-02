@@ -12,23 +12,24 @@ Run:
 
 import argparse
 import os
-import sys
 import signal
-import time
+import sys
 import threading
+import time
+
 import numpy as np
 import torch
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from deployment.video_stream      import VideoStreamCapture
 from deployment.flight_controller import FlightController
+from deployment.inference_engine import InferenceEngine
 from deployment.mavlink_telemetry import MAVLinkTelemetry
-from deployment.inference_engine  import InferenceEngine
-from policy.ppo_agent             import PEARLNavAgent
-from perception.picmdr            import PICMDR
+from deployment.video_stream import VideoStreamCapture
 from perception.depth_nets.depthanything_wrapper import DepthAnythingWrapper
+from perception.picmdr import PICMDR
+from policy.ppo_agent import PEARLNavAgent
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -42,19 +43,18 @@ def load_agent(cfg: dict, device: torch.device) -> PEARLNavAgent:
     cam_cfg = cfg.get("camera", {})
     depth_net = DepthAnythingWrapper(pretrained=False).to(device)
     picmdr = PICMDR(
-        depth_net = depth_net,
-        fx        = cam_cfg.get("focal_length", 320.0),
-        fy        = cam_cfg.get("focal_length", 320.0),
-        cx        = cam_cfg.get("cx", 320.0),
-        cy        = cam_cfg.get("cy", 240.0),
-        width     = cam_cfg.get("width",  640),
-        height    = cam_cfg.get("height", 480),
+        depth_net=depth_net,
+        fx=cam_cfg.get("focal_length", 320.0),
+        fy=cam_cfg.get("focal_length", 320.0),
+        cx=cam_cfg.get("cx", 320.0),
+        cy=cam_cfg.get("cy", 240.0),
+        width=cam_cfg.get("width", 640),
+        height=cam_cfg.get("height", 480),
     ).to(device)
     agent.set_depth_net(picmdr)
 
     # Load weights
-    ckpt_path = model_cfg.get("policy_checkpoint",
-                               "checkpoints/ppo/best_policy.pth")
+    ckpt_path = model_cfg.get("policy_checkpoint", "checkpoints/ppo/best_policy.pth")
     if os.path.exists(ckpt_path):
         ck = torch.load(ckpt_path, map_location=device)
         agent.load_state_dict(ck.get("model", ck), strict=False)
@@ -66,10 +66,10 @@ def load_agent(cfg: dict, device: torch.device) -> PEARLNavAgent:
     if haauq_ckpt and os.path.exists(haauq_ckpt):
         ck = torch.load(haauq_ckpt, map_location=device)
         state = ck.get("model", ck)
-        h_state = {k.replace("haauq.", ""): v
-                   for k, v in state.items() if "haauq" in k}
-        c_state = {k.replace("cnn.", ""): v
-                   for k, v in state.items() if k.startswith("cnn.")}
+        h_state = {k.replace("haauq.", ""): v for k, v in state.items() if "haauq" in k}
+        c_state = {
+            k.replace("cnn.", ""): v for k, v in state.items() if k.startswith("cnn.")
+        }
         if h_state:
             agent.haauq.load_state_dict(h_state, strict=False)
         if c_state:
@@ -85,44 +85,42 @@ class DeploymentSession:
     """Manages the full deployment session lifecycle."""
 
     def __init__(self, cfg: dict):
-        self.cfg     = cfg
+        self.cfg = cfg
         self.running = False
 
-        device_str   = "cuda" if torch.cuda.is_available() else "cpu"
-        self.device  = torch.device(device_str)
+        device_str = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = torch.device(device_str)
         print(f"[Deploy] Device: {device_str}")
 
         # ── Subsystems ───────────────────────────────────────────────────
-        cam_cfg      = cfg.get("camera", {})
-        vs_cfg       = cfg.get("video_stream", {})
-        self.stream  = VideoStreamCapture(
-            source        = vs_cfg.get("device", "/dev/video0"),
-            width         = cam_cfg.get("width",  640),
-            height        = cam_cfg.get("height", 480),
-            ffmpeg_format = vs_cfg.get("ffmpeg_input_format", "v4l2"),
+        cam_cfg = cfg.get("camera", {})
+        vs_cfg = cfg.get("video_stream", {})
+        self.stream = VideoStreamCapture(
+            source=vs_cfg.get("device", "/dev/video0"),
+            width=cam_cfg.get("width", 640),
+            height=cam_cfg.get("height", 480),
+            ffmpeg_format=vs_cfg.get("ffmpeg_input_format", "v4l2"),
         )
-        self.fc      = FlightController(cfg)
-        self.mav     = MAVLinkTelemetry(cfg)
-        agent        = load_agent(cfg, self.device)
-        self.engine  = InferenceEngine(agent, cfg, device=device_str)
+        self.fc = FlightController(cfg)
+        self.mav = MAVLinkTelemetry(cfg)
+        agent = load_agent(cfg, self.device)
+        self.engine = InferenceEngine(agent, cfg, device=device_str)
 
         # Safety
-        safety_cfg         = cfg.get("safety", {})
-        self.min_obs_dist  = safety_cfg.get("enable_emergency_stop", True)
-        self.emg_dist      = cfg.get("control", {}).get("min_obstacle_dist", 0.5)
+        safety_cfg = cfg.get("safety", {})
+        self.min_obs_dist = safety_cfg.get("enable_emergency_stop", True)
+        self.emg_dist = cfg.get("control", {}).get("min_obstacle_dist", 0.5)
 
         # Log
-        log_cfg    = cfg.get("mavlink", {})
+        log_cfg = cfg.get("mavlink", {})
         self.log_path = log_cfg.get("log_path", "logs/flight_logs/")
         os.makedirs(self.log_path, exist_ok=True)
-        ts         = time.strftime("%Y%m%d_%H%M%S")
+        ts = time.strftime("%Y%m%d_%H%M%S")
         self._action_log = open(f"{self.log_path}actions_{ts}.csv", "w")
-        self._action_log.write(
-            "step,time,vx,omega_z,A_t,C_bar,sigma,inf_ms\n"
-        )
+        self._action_log.write("step,time,vx,omega_z,A_t,C_bar,sigma,inf_ms\n")
 
         # Register graceful shutdown
-        signal.signal(signal.SIGINT,  self._shutdown_handler)
+        signal.signal(signal.SIGINT, self._shutdown_handler)
         signal.signal(signal.SIGTERM, self._shutdown_handler)
 
     def _shutdown_handler(self, sig, frame):
@@ -132,7 +130,7 @@ class DeploymentSession:
     # ── Pre-flight checks ─────────────────────────────────────────────────
 
     def preflight_check(self) -> bool:
-        print("\n" + "="*50)
+        print("\n" + "=" * 50)
         print("[Deploy] Running pre-flight checks...")
 
         # 1. Video stream
@@ -148,24 +146,32 @@ class DeploymentSession:
         self.mav.start()
         time.sleep(1.5)
         telem = self.mav.get_telemetry()
-        print(f"  ✓ MAVLink: battery={telem.battery_v:.1f}V "
-              f"roll={telem.roll_deg:.1f}°")
-        if telem.battery_v < self.cfg.get("safety", {}).get("battery_min_voltage", 14.0):
+        print(
+            f"  ✓ MAVLink: battery={telem.battery_v:.1f}V "
+            f"roll={telem.roll_deg:.1f}°"
+        )
+        if telem.battery_v < self.cfg.get("safety", {}).get(
+            "battery_min_voltage", 14.0
+        ):
             print(f"  ✗ Battery too low: {telem.battery_v:.1f}V")
             return False
         print(f"  ✓ Battery OK: {telem.battery_v:.1f}V")
 
         # 3. Inference test
         result = self.engine.step(frame, deterministic=True)
-        print(f"  ✓ Inference: {result['inference_ms']:.1f}ms | "
-              f"A_t={result['A_t']:.3f}")
+        print(
+            f"  ✓ Inference: {result['inference_ms']:.1f}ms | "
+            f"A_t={result['A_t']:.3f}"
+        )
 
         # 4. Serial (flight controller)
-        print(f"  ✓ Flight controller: port configured "
-              f"({self.cfg.get('serial', {}).get('port', 'N/A')})")
+        print(
+            f"  ✓ Flight controller: port configured "
+            f"({self.cfg.get('serial', {}).get('port', 'N/A')})"
+        )
 
         print("[Deploy] Pre-flight checks PASSED")
-        print("="*50 + "\n")
+        print("=" * 50 + "\n")
         return True
 
     # ── Main mission loop ─────────────────────────────────────────────────
@@ -187,7 +193,7 @@ class DeploymentSession:
 
         self.engine.reset()
         self.running = True
-        step_count   = 0
+        step_count = 0
 
         print("[Deploy] Mission started. Ctrl+C to stop.")
         print("-" * 50)
@@ -216,7 +222,7 @@ class DeploymentSession:
 
                 # ── Inference ─────────────────────────────────────────
                 result = self.engine.step(frame, deterministic=True)
-                action = result["action_np"]    # [v_x m/s, omega_z deg/s]
+                action = result["action_np"]  # [v_x m/s, omega_z deg/s]
 
                 # ── Send to FC ────────────────────────────────────────
                 self.fc.send_action(action)
@@ -250,6 +256,7 @@ class DeploymentSession:
         except Exception as e:
             print(f"[Deploy] Runtime error: {e}")
             import traceback
+
             traceback.print_exc()
         finally:
             self._end_mission()
@@ -285,13 +292,15 @@ class DeploymentSession:
 
 # ─────────────────────────────────────────────────────────────────────────────
 def main():
-    parser = argparse.ArgumentParser(
-        description="PEARL-Nav Real-World Deployment"
+    parser = argparse.ArgumentParser(description="PEARL-Nav Real-World Deployment")
+    parser.add_argument(
+        "--config",
+        default="configs/config_deploy.yaml",
+        help="Path to deploy config YAML",
     )
-    parser.add_argument("--config", default="configs/config_deploy.yaml",
-                        help="Path to deploy config YAML")
-    parser.add_argument("--dry-run", action="store_true",
-                        help="Run preflight only, do not arm or fly")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Run preflight only, do not arm or fly"
+    )
     args = parser.parse_args()
 
     if not os.path.exists(args.config):
@@ -308,7 +317,7 @@ def main():
             ppo_cfg = yaml.safe_load(f)
         # Merge relevant keys
         cfg["policy"] = ppo_cfg.get("policy", {})
-        cfg["lpc"]    = ppo_cfg.get("lpc",    {})
+        cfg["lpc"] = ppo_cfg.get("lpc", {})
 
     session = DeploymentSession(cfg)
 

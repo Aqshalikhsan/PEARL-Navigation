@@ -3,8 +3,9 @@ Unit tests for envs/reward.py
 R_t = progress + safety + align + smooth + uncertainty + collision
 """
 
-import pytest
 import numpy as np
+import pytest
+
 from envs.reward import RewardFunction
 
 
@@ -15,8 +16,8 @@ class TestRewardFunction:
 
     def _base_kwargs(self, **overrides):
         defaults = dict(
-            prev_dist=10.0,    # m to goal before step
-            curr_dist=9.5,     # m to goal after step (progress)
+            prev_dist=10.0,  # m to goal before step
+            curr_dist=9.5,  # m to goal after step (progress)
             min_obstacle_dist=3.0,  # m to nearest obstacle
             heading_error=0.0,  # rad misalignment
             prev_action=np.array([1.0, 0.0]),
@@ -35,8 +36,12 @@ class TestRewardFunction:
     # ── Component signs ───────────────────────────────────────
     def test_progress_positive(self):
         r_progress = self.rf.compute(**self._base_kwargs(prev_dist=10.0, curr_dist=9.0))
-        r_no_progress = self.rf.compute(**self._base_kwargs(prev_dist=10.0, curr_dist=10.0))
-        assert r_progress > r_no_progress, "Moving closer to goal should increase reward"
+        r_no_progress = self.rf.compute(
+            **self._base_kwargs(prev_dist=10.0, curr_dist=10.0)
+        )
+        assert (
+            r_progress > r_no_progress
+        ), "Moving closer to goal should increase reward"
 
     def test_collision_heavily_penalised(self):
         r_safe = self.rf.compute(**self._base_kwargs(collision=False))
@@ -55,14 +60,18 @@ class TestRewardFunction:
         assert r_aligned >= r_misaligned
 
     def test_smooth_actions_rewarded(self):
-        r_smooth = self.rf.compute(**self._base_kwargs(
-            prev_action=np.array([1.0, 0.0]),
-            curr_action=np.array([1.0, 0.0]),   # same → smooth
-        ))
-        r_jerky = self.rf.compute(**self._base_kwargs(
-            prev_action=np.array([1.0, 0.0]),
-            curr_action=np.array([-1.0, 2.0]),  # large change → jerky
-        ))
+        r_smooth = self.rf.compute(
+            **self._base_kwargs(
+                prev_action=np.array([1.0, 0.0]),
+                curr_action=np.array([1.0, 0.0]),  # same → smooth
+            )
+        )
+        r_jerky = self.rf.compute(
+            **self._base_kwargs(
+                prev_action=np.array([1.0, 0.0]),
+                curr_action=np.array([-1.0, 2.0]),  # large change → jerky
+            )
+        )
         assert r_smooth >= r_jerky
 
     def test_high_uncertainty_penalised(self):

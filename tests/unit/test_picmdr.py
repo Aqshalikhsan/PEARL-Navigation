@@ -6,6 +6,7 @@ Tests: depth refinement output, confidence map range, reprojection loss,
 
 import pytest
 import torch
+
 from perception.picmdr import PICMDR
 
 
@@ -14,11 +15,15 @@ class TestPICMDR:
 
     @pytest.fixture(autouse=True)
     def setup(self, device):
-        self.model = PICMDR(
-            refinement_step=0.01,
-            confidence_beta=5.0,
-            confidence_thresh=0.5,
-        ).to(device).eval()
+        self.model = (
+            PICMDR(
+                refinement_step=0.01,
+                confidence_beta=5.0,
+                confidence_thresh=0.5,
+            )
+            .to(device)
+            .eval()
+        )
         self.device = device
 
     def _frames(self, B=1):
@@ -67,9 +72,9 @@ class TestPICMDR:
             d_refined, _, _, _ = self.model(ft, ft1, a, d)
             err_init = self.model.reprojection_error(ft, ft1, a, d).mean()
             err_refined = self.model.reprojection_error(ft, ft1, a, d_refined).mean()
-        assert err_refined <= err_init + 1e-3, (
-            f"PI correction increased reprojection error: {err_init:.4f} -> {err_refined:.4f}"
-        )
+        assert (
+            err_refined <= err_init + 1e-3
+        ), f"PI correction increased reprojection error: {err_init:.4f} -> {err_refined:.4f}"
 
     # ── Numerical health ──────────────────────────────────────
     def test_no_nan(self):

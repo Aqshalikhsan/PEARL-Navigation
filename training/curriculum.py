@@ -19,16 +19,16 @@ class LPCScheduler:
 
     def __init__(self, cfg: dict):
         lpc = cfg.get("lpc", {})
-        self.enabled    = lpc.get("enabled",     True)
-        self.tau_low    = lpc.get("tau_low",      0.3)
-        self.tau_high   = lpc.get("tau_high",     0.7)
-        self.alpha      = lpc.get("alpha",        0.05)
-        self.kappa_min  = lpc.get("kappa_min",    0.1)
-        self.kappa_max  = lpc.get("kappa_max",    1.0)
-        self.kappa      = lpc.get("kappa_init",   0.2)
-        self.lambda_d   = lpc.get("lambda_d",     0.5)
+        self.enabled = lpc.get("enabled", True)
+        self.tau_low = lpc.get("tau_low", 0.3)
+        self.tau_high = lpc.get("tau_high", 0.7)
+        self.alpha = lpc.get("alpha", 0.05)
+        self.kappa_min = lpc.get("kappa_min", 0.1)
+        self.kappa_max = lpc.get("kappa_max", 1.0)
+        self.kappa = lpc.get("kappa_init", 0.2)
+        self.lambda_d = lpc.get("lambda_d", 0.5)
 
-        self._history   = []   # A_t values within current rollout
+        self._history = []  # A_t values within current rollout
 
     def compute_ambiguity(self, sigma_t_mean: float, C_bar: float) -> float:
         """
@@ -53,7 +53,7 @@ class LPCScheduler:
         if not self.enabled or len(self._history) == 0:
             return self.kappa
 
-        A_bar = float(np.mean(self._history))   # Eq. 48
+        A_bar = float(np.mean(self._history))  # Eq. 48
         self._history.clear()
 
         if A_bar < self.tau_low:

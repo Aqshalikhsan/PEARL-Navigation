@@ -23,13 +23,15 @@ class LSTMBelief(nn.Module):
     → s_t (B, latent_dim): unified latent state
     """
 
-    def __init__(self,
-                 embed_dim: int = 256,
-                 depth_dim: int = 64,
-                 latent_dim: int = 256,
-                 lstm_hidden: int = 256,
-                 lstm_layers: int = 1,
-                 dropout: float = 0.0):
+    def __init__(
+        self,
+        embed_dim: int = 256,
+        depth_dim: int = 64,
+        latent_dim: int = 256,
+        lstm_hidden: int = 256,
+        lstm_layers: int = 1,
+        dropout: float = 0.0,
+    ):
         super().__init__()
         self.lstm_hidden = lstm_hidden
         self.lstm_layers = lstm_layers
@@ -40,7 +42,7 @@ class LSTMBelief(nn.Module):
             hidden_size=lstm_hidden,
             num_layers=lstm_layers,
             batch_first=True,
-            dropout=dropout if lstm_layers > 1 else 0.0
+            dropout=dropout if lstm_layers > 1 else 0.0,
         )
 
         # Projection: Phi(h_t ⊕ d_t ⊕ sigma_t) → s_t
@@ -58,11 +60,13 @@ class LSTMBelief(nn.Module):
         c0 = torch.zeros(self.lstm_layers, batch_size, self.lstm_hidden, device=device)
         return h0, c0
 
-    def forward(self,
-                Z_t: torch.Tensor,
-                d_t: torch.Tensor,
-                sigma_t: torch.Tensor,
-                hidden: tuple = None):
+    def forward(
+        self,
+        Z_t: torch.Tensor,
+        d_t: torch.Tensor,
+        sigma_t: torch.Tensor,
+        hidden: tuple = None,
+    ):
         """
         Args:
             Z_t:    (B, embed_dim)  — HAA-UQ spatial embedding
@@ -81,15 +85,15 @@ class LSTMBelief(nn.Module):
         h_prev = hidden[0][-1]  # (B, lstm_hidden) — last layer hidden
 
         # LSTM step: (B, 1, embed_dim) → (B, 1, lstm_hidden)
-        Z_in = Z_t.unsqueeze(1)                           # add seq dim
+        Z_in = Z_t.unsqueeze(1)  # add seq dim
         lstm_out, hidden = self.lstm(Z_in, hidden)
-        h_t = lstm_out.squeeze(1)                         # (B, lstm_hidden)
+        h_t = lstm_out.squeeze(1)  # (B, lstm_hidden)
 
         # Belief drift: ||h_t - h_{t-1}||_2  (for PGET)
         delta_h = torch.norm(h_t - h_prev, p=2, dim=-1)  # (B,)
 
         # Fuse: s_t = Phi(h_t ⊕ d_t ⊕ sigma_t)
-        fused = torch.cat([h_t, d_t, sigma_t], dim=-1)   # (B, H+depth+embed)
-        s_t   = self.phi(fused)                           # (B, latent_dim)
+        fused = torch.cat([h_t, d_t, sigma_t], dim=-1)  # (B, H+depth+embed)
+        s_t = self.phi(fused)  # (B, latent_dim)
 
         return s_t, hidden, delta_h

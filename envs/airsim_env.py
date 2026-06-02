@@ -8,16 +8,18 @@ Connects to UE4.27 + AirSim, provides:
   - Curriculum difficulty control via set_difficulty(kappa)
 """
 
-import time
 import math
-import numpy as np
+import time
+
 import cv2
-import yaml
 import gymnasium as gym
+import numpy as np
+import yaml
 from gymnasium import spaces
 
 try:
     import airsim
+
     AIRSIM_AVAILABLE = True
 except ImportError:
     AIRSIM_AVAILABLE = False
@@ -30,33 +32,36 @@ class AirSimEnv(gym.Env):
     """
     Gymnasium-compatible AirSim UAV environment for PEARL-Nav.
     """
+
     metadata = {"render_modes": ["rgb_array"]}
 
     def __init__(self, cfg: dict):
         super().__init__()
-        self.cfg  = cfg
-        a_cfg     = cfg.get("configs", {})          # loaded airsim config dict
+        self.cfg = cfg
+        a_cfg = cfg.get("configs", {})  # loaded airsim config dict
         self.a_cfg = a_cfg
 
         # Camera params
-        self.img_w  = a_cfg.get("camera", {}).get("width",  640)
-        self.img_h  = a_cfg.get("camera", {}).get("height", 480)
-        self.cam    = a_cfg.get("camera", {}).get("name", "front_center")
-        self.vehicle= a_cfg.get("connection", {}).get("vehicle_name", "PearNav_Drone")
+        self.img_w = a_cfg.get("camera", {}).get("width", 640)
+        self.img_h = a_cfg.get("camera", {}).get("height", 480)
+        self.cam = a_cfg.get("camera", {}).get("name", "front_center")
+        self.vehicle = a_cfg.get("connection", {}).get("vehicle_name", "PearNav_Drone")
 
         # Flight params
-        drone_cfg       = a_cfg.get("drone", {})
-        self.hover_alt  = drone_cfg.get("hover_altitude", -2.5)
-        self.max_speed  = drone_cfg.get("max_forward_speed", 2.5)
-        self.max_yaw    = drone_cfg.get("max_yaw_rate", 120.0) * math.pi / 180.0
-        self.max_steps  = cfg.get("ppo", {}).get("max_steps_per_episode", 800)
+        drone_cfg = a_cfg.get("drone", {})
+        self.hover_alt = drone_cfg.get("hover_altitude", -2.5)
+        self.max_speed = drone_cfg.get("max_forward_speed", 2.5)
+        self.max_yaw = drone_cfg.get("max_yaw_rate", 120.0) * math.pi / 180.0
+        self.max_steps = cfg.get("ppo", {}).get("max_steps_per_episode", 800)
 
         # Mission config
-        self.mission = a_cfg.get("environment", {}).get("mission_type", "free_navigation")
-        spawns       = a_cfg.get("environment", {}).get("spawn_positions", {})
-        sp           = spawns.get(self.mission, {"start": [0,0,-2.5], "goal": [0,40,-2.5]})
+        self.mission = a_cfg.get("environment", {}).get(
+            "mission_type", "free_navigation"
+        )
+        spawns = a_cfg.get("environment", {}).get("spawn_positions", {})
+        sp = spawns.get(self.mission, {"start": [0, 0, -2.5], "goal": [0, 40, -2.5]})
         self.start_pos = np.array(sp["start"], dtype=np.float32)
-        self.goal_pos  = np.array(sp["goal"],  dtype=np.float32)
+        self.goal_pos = np.array(sp["goal"], dtype=np.float32)
 
         # Curriculum difficulty (kappa in [0,1])
         self._kappa = 0.2
@@ -70,16 +75,16 @@ class AirSimEnv(gym.Env):
         )
         self.action_space = spaces.Box(
             low=np.array([-self.max_speed, -self.max_yaw], dtype=np.float32),
-            high=np.array([ self.max_speed,  self.max_yaw], dtype=np.float32),
-            dtype=np.float32
+            high=np.array([self.max_speed, self.max_yaw], dtype=np.float32),
+            dtype=np.float32,
         )
 
         # Internal state
-        self._step_count   = 0
-        self._prev_dist    = None
-        self._prev_omega   = 0.0
-        self._prev_pos     = None
-        self._row_dir      = 0.0    # dominant row direction (radians)
+        self._step_count = 0
+        self._prev_dist = None
+        self._prev_omega = 0.0
+        self._prev_pos = None
+        self._row_dir = 0.0  # dominant row direction (radians)
 
         # Connect to AirSim
         self.client = None
@@ -87,9 +92,9 @@ class AirSimEnv(gym.Env):
             self._connect()
 
     def _connect(self):
-        conn  = self.a_cfg.get("connection", {})
-        host  = conn.get("host", "127.0.0.1")
-        port  = conn.get("port", 41451)
+        conn = self.a_cfg.get("connection", {})
+        host = conn.get("host", "127.0.0.1")
+        port = conn.get("port", 41451)
         try:
             self.client = airsim.MultirotorClient(ip=host, port=port)
             self.client.confirmConnection()
@@ -115,19 +120,17 @@ class AirSimEnv(gym.Env):
 
             # Teleport to start position
             x, y, z = self.start_pos
-            pose = airsim.Pose(
-                airsim.Vector3r(x, y, z),
-                airsim.Quaternionr(0, 0, 0, 1)
+            pose = airsim.Pose(airsim.Vector3r(x, y, z), airsim.Quaternionr(0, 0, 0, 1))
+            self.client.simSetVehiclePose(
+                pose, ignore_collision=True, vehicle_name=self.vehicle
             )
-            self.client.simSetVehiclePose(pose, ignore_collision=True,
-                                          vehicle_name=self.vehicle)
             time.sleep(0.3)
 
             # Apply wind based on kappa
             self._set_wind()
 
         pos = self._get_position()
-        self._prev_pos  = pos.copy()
+        self._prev_pos = pos.copy()
         self._prev_dist = np.linalg.norm(pos[:2] - self.goal_pos[:2])
 
         obs = self._get_obs()
@@ -135,56 +138,60 @@ class AirSimEnv(gym.Env):
 
     def step(self, action: np.ndarray):
         assert len(action) == 2, "Action must be [v_x, omega_z]"
-        v_x     = float(np.clip(action[0], -self.max_speed, self.max_speed))
-        omega_z = float(np.clip(action[1], -self.max_yaw,   self.max_yaw))
+        v_x = float(np.clip(action[0], -self.max_speed, self.max_speed))
+        omega_z = float(np.clip(action[1], -self.max_yaw, self.max_yaw))
 
         # Send control to AirSim
         if self.client:
             yaw_rate_deg = math.degrees(omega_z)
             self.client.moveByVelocityAsync(
-                v_x, 0, 0,
+                v_x,
+                0,
+                0,
                 duration=0.1,
                 yaw_mode=airsim.YawMode(is_rate=True, yaw_or_rate=yaw_rate_deg),
-                vehicle_name=self.vehicle
+                vehicle_name=self.vehicle,
             ).join()
 
         self._step_count += 1
-        pos     = self._get_position()
-        d_min   = self._get_min_obstacle_dist()
+        pos = self._get_position()
+        d_min = self._get_min_obstacle_dist()
         heading = self._get_heading()
-        d_curr  = np.linalg.norm(pos[:2] - self.goal_pos[:2])
+        d_curr = np.linalg.norm(pos[:2] - self.goal_pos[:2])
 
         reward_dict = self.reward_fn.compute(
-            d_prev      = self._prev_dist,
-            d_curr      = d_curr,
-            d_min       = d_min,
-            heading     = heading,
-            row_dir     = self._row_dir,
-            omega_t     = omega_z,
-            omega_prev  = self._prev_omega,
-            A_t         = 0.0,       # updated externally by training loop
-            action_norm = float(np.linalg.norm(action)),
+            d_prev=self._prev_dist,
+            d_curr=d_curr,
+            d_min=d_min,
+            heading=heading,
+            row_dir=self._row_dir,
+            omega_t=omega_z,
+            omega_prev=self._prev_omega,
+            A_t=0.0,  # updated externally by training loop
+            action_norm=float(np.linalg.norm(action)),
         )
         reward = reward_dict["total"]
 
-        success   = self.reward_fn.is_success(d_curr)
+        success = self.reward_fn.is_success(d_curr)
         collision = self.reward_fn.is_collision(d_min)
-        timeout   = self._step_count >= self.max_steps
+        timeout = self._step_count >= self.max_steps
 
-        done      = success or collision or timeout
+        done = success or collision or timeout
         truncated = timeout and not (success or collision)
 
-        self._prev_dist  = d_curr
+        self._prev_dist = d_curr
         self._prev_omega = omega_z
-        self._prev_pos   = pos.copy()
+        self._prev_pos = pos.copy()
 
-        obs  = self._get_obs()
-        info = {**reward_dict,
-                "success":    success,
-                "collision":  collision,
-                "d_goal":     d_curr,
-                "d_min":      d_min,
-                "step":       self._step_count}
+        obs = self._get_obs()
+        info = {
+            **reward_dict,
+            "success": success,
+            "collision": collision,
+            "d_goal": d_curr,
+            "d_min": d_min,
+            "step": self._step_count,
+        }
         return obs, reward, done, truncated, info
 
     def render(self):
@@ -200,10 +207,10 @@ class AirSimEnv(gym.Env):
     def _get_obs(self) -> np.ndarray:
         """Capture monocular RGB frame (H, W, 3) uint8."""
         if self.client:
-            responses = self.client.simGetImages([
-                airsim.ImageRequest(self.cam, airsim.ImageType.Scene,
-                                    False, False)
-            ], vehicle_name=self.vehicle)
+            responses = self.client.simGetImages(
+                [airsim.ImageRequest(self.cam, airsim.ImageType.Scene, False, False)],
+                vehicle_name=self.vehicle,
+            )
             if responses and len(responses[0].image_data_uint8) > 0:
                 img = np.frombuffer(responses[0].image_data_uint8, dtype=np.uint8)
                 img = img.reshape(self.img_h, self.img_w, 3)
@@ -214,18 +221,21 @@ class AirSimEnv(gym.Env):
     def _get_obs_and_depth(self):
         """Return (rgb, depth) pair — used for PI-CMDR training data collection."""
         if self.client:
-            responses = self.client.simGetImages([
-                airsim.ImageRequest(self.cam, airsim.ImageType.Scene,
-                                    False, False),
-                airsim.ImageRequest(self.cam, airsim.ImageType.DepthPerspective,
-                                    True, False),
-            ], vehicle_name=self.vehicle)
+            responses = self.client.simGetImages(
+                [
+                    airsim.ImageRequest(self.cam, airsim.ImageType.Scene, False, False),
+                    airsim.ImageRequest(
+                        self.cam, airsim.ImageType.DepthPerspective, True, False
+                    ),
+                ],
+                vehicle_name=self.vehicle,
+            )
             if len(responses) == 2:
-                rgb = np.frombuffer(responses[0].image_data_uint8,
-                                    dtype=np.uint8).reshape(self.img_h, self.img_w, 3)
+                rgb = np.frombuffer(
+                    responses[0].image_data_uint8, dtype=np.uint8
+                ).reshape(self.img_h, self.img_w, 3)
                 depth = airsim.list_to_2d_float_array(
-                    responses[1].image_data_float,
-                    self.img_w, self.img_h
+                    responses[1].image_data_float, self.img_w, self.img_h
                 )
                 return rgb, depth
         return self._get_obs(), np.ones((self.img_h, self.img_w), np.float32)
@@ -233,40 +243,37 @@ class AirSimEnv(gym.Env):
     def _get_position(self) -> np.ndarray:
         if self.client:
             state = self.client.getMultirotorState(vehicle_name=self.vehicle)
-            pos   = state.kinematics_estimated.position
+            pos = state.kinematics_estimated.position
             return np.array([pos.x_val, pos.y_val, pos.z_val], np.float32)
         return self.start_pos.copy()
 
     def _get_heading(self) -> float:
         if self.client:
             state = self.client.getMultirotorState(vehicle_name=self.vehicle)
-            q     = state.kinematics_estimated.orientation
+            q = state.kinematics_estimated.orientation
             # Yaw from quaternion
-            siny  = 2.0 * (q.w_val * q.z_val + q.x_val * q.y_val)
-            cosy  = 1.0 - 2.0 * (q.y_val**2 + q.z_val**2)
+            siny = 2.0 * (q.w_val * q.z_val + q.x_val * q.y_val)
+            cosy = 1.0 - 2.0 * (q.y_val**2 + q.z_val**2)
             return math.atan2(siny, cosy)
         return 0.0
 
     def _get_min_obstacle_dist(self) -> float:
         if self.client:
             dist_info = self.client.getDistanceSensorData(
-                distance_sensor_name="Distance",
-                vehicle_name=self.vehicle
+                distance_sensor_name="Distance", vehicle_name=self.vehicle
             )
             return max(dist_info.distance, 0.1)
-        return 5.0   # mock: far from obstacles
+        return 5.0  # mock: far from obstacles
 
     def _set_wind(self):
         """Apply wind magnitude based on curriculum kappa."""
         if self.client:
-            env_cfg   = self.a_cfg.get("environment", {})
-            w_max     = env_cfg.get("wind_speed_max", 5.0)
-            w_speed   = w_max * self._kappa
-            w_dir     = np.random.uniform(-math.pi, math.pi)
-            wind_vec  = airsim.Vector3r(
-                w_speed * math.cos(w_dir),
-                w_speed * math.sin(w_dir),
-                0.0
+            env_cfg = self.a_cfg.get("environment", {})
+            w_max = env_cfg.get("wind_speed_max", 5.0)
+            w_speed = w_max * self._kappa
+            w_dir = np.random.uniform(-math.pi, math.pi)
+            wind_vec = airsim.Vector3r(
+                w_speed * math.cos(w_dir), w_speed * math.sin(w_dir), 0.0
             )
             self.client.simSetWind(wind_vec)
 

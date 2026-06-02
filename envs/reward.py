@@ -16,16 +16,16 @@ class RewardCalculator:
 
     def __init__(self, cfg: dict):
         r = cfg.get("reward", {})
-        self.lambda_p     = r.get("lambda_p",     1.0)   # progress weight
-        self.lambda_c     = r.get("lambda_c",     5.0)   # collision penalty
-        self.lambda_s     = r.get("lambda_s",     0.5)   # safety shaping
-        self.lambda_a     = r.get("lambda_a",     0.3)   # alignment
-        self.lambda_omega = r.get("lambda_omega",  0.1)  # smoothness
-        self.lambda_u     = r.get("lambda_u",      0.2)  # uncertainty reg.
-        self.d_c          = r.get("d_collision",   0.5)  # critical dist (m)
-        self.d_s          = r.get("d_safety",      1.5)  # desired clearance (m)
-        self.sigma_s      = r.get("sigma_s",       0.5)  # shaping softness
-        self.goal_radius  = r.get("goal_radius",   1.0)
+        self.lambda_p = r.get("lambda_p", 1.0)  # progress weight
+        self.lambda_c = r.get("lambda_c", 5.0)  # collision penalty
+        self.lambda_s = r.get("lambda_s", 0.5)  # safety shaping
+        self.lambda_a = r.get("lambda_a", 0.3)  # alignment
+        self.lambda_omega = r.get("lambda_omega", 0.1)  # smoothness
+        self.lambda_u = r.get("lambda_u", 0.2)  # uncertainty reg.
+        self.d_c = r.get("d_collision", 0.5)  # critical dist (m)
+        self.d_s = r.get("d_safety", 1.5)  # desired clearance (m)
+        self.sigma_s = r.get("sigma_s", 0.5)  # shaping softness
+        self.goal_radius = r.get("goal_radius", 1.0)
 
     # ── Individual components ────────────────────────────────────────────
 
@@ -55,39 +55,40 @@ class RewardCalculator:
 
     # ── Composite reward ─────────────────────────────────────────────────
 
-    def compute(self,
-                d_prev:       float,
-                d_curr:       float,
-                d_min:        float,
-                heading:      float,
-                row_dir:      float,
-                omega_t:      float,
-                omega_prev:   float,
-                A_t:          float,
-                action_norm:  float) -> dict:
+    def compute(
+        self,
+        d_prev: float,
+        d_curr: float,
+        d_min: float,
+        heading: float,
+        row_dir: float,
+        omega_t: float,
+        omega_prev: float,
+        A_t: float,
+        action_norm: float,
+    ) -> dict:
         """
         Compute full R_t and return breakdown dict.
 
         Returns:
             dict with 'total' and each component
         """
-        r_progress    = self.progress(d_prev, d_curr)
-        r_collision   = self.collision(d_min)
-        r_safety      = self.safety(d_min)
-        r_align       = self.alignment(heading, row_dir)
-        r_smooth      = self.smoothness(omega_t, omega_prev)
+        r_progress = self.progress(d_prev, d_curr)
+        r_collision = self.collision(d_min)
+        r_safety = self.safety(d_min)
+        r_align = self.alignment(heading, row_dir)
+        r_smooth = self.smoothness(omega_t, omega_prev)
         r_uncertainty = self.uncertainty_reg(A_t, action_norm)
 
-        total = (r_progress + r_collision + r_safety +
-                 r_align + r_smooth + r_uncertainty)
+        total = r_progress + r_collision + r_safety + r_align + r_smooth + r_uncertainty
 
         return {
-            "total":       total,
-            "progress":    r_progress,
-            "collision":   r_collision,
-            "safety":      r_safety,
-            "align":       r_align,
-            "smooth":      r_smooth,
+            "total": total,
+            "progress": r_progress,
+            "collision": r_collision,
+            "safety": r_safety,
+            "align": r_align,
+            "smooth": r_smooth,
             "uncertainty": r_uncertainty,
         }
 

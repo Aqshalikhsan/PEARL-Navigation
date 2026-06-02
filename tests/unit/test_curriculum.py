@@ -4,8 +4,9 @@ Tests: kappa update direction, tau_low/tau_high bounds, alpha step size,
        kappa clamping, rollout aggregation.
 """
 
-import pytest
 import numpy as np
+import pytest
+
 from training.curriculum import LPCScheduler
 
 
@@ -26,17 +27,17 @@ class TestLPCScheduler:
         """A_bar < tau_low → drone is coping well → increase kappa."""
         kappa_before = self.lpc.kappa
         self.lpc.update(mean_ambiguity=0.1)  # well below tau_low
-        assert self.lpc.kappa > kappa_before, (
-            "Low ambiguity should increase difficulty (kappa up)"
-        )
+        assert (
+            self.lpc.kappa > kappa_before
+        ), "Low ambiguity should increase difficulty (kappa up)"
 
     def test_high_ambiguity_decreases_difficulty(self):
         """A_bar > tau_high → drone is confused → decrease kappa."""
         kappa_before = self.lpc.kappa
         self.lpc.update(mean_ambiguity=0.9)  # well above tau_high
-        assert self.lpc.kappa < kappa_before, (
-            "High ambiguity should decrease difficulty (kappa down)"
-        )
+        assert (
+            self.lpc.kappa < kappa_before
+        ), "High ambiguity should decrease difficulty (kappa down)"
 
     def test_mid_ambiguity_stable(self):
         """tau_low <= A_bar <= tau_high → kappa should not change."""

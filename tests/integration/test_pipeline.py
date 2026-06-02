@@ -4,10 +4,11 @@ These tests run WITHOUT a live UE4.27 connection.
 Mark: not requires_airsim (default).
 """
 
+from unittest.mock import MagicMock, patch
+
+import numpy as np
 import pytest
 import torch
-import numpy as np
-from unittest.mock import MagicMock, patch
 
 
 # ──────────────────────────────────────────────────────────
@@ -67,12 +68,12 @@ class TestFullPerceptionPipeline:
 
         with torch.no_grad():
             # Stage 1: CNN
-            tokens = self.cnn.extract_tokens(frame)           # (1, N, 256)
+            tokens = self.cnn.extract_tokens(frame)  # (1, N, 256)
             # Stage 2: HAA-UQ
-            Z, sigma = self.haauq(tokens)                     # (1, N, 256), (1, N)
+            Z, sigma = self.haauq(tokens)  # (1, N, 256), (1, N)
             # Stage 3: LSTM (use mean-pooled Z as sequence step)
-            z_pooled = Z.mean(dim=1, keepdim=True)            # (1, 1, 256)
-            h, _ = self.lstm(z_pooled)                        # (1, 512)
+            z_pooled = Z.mean(dim=1, keepdim=True)  # (1, 1, 256)
+            h, _ = self.lstm(z_pooled)  # (1, 512)
             # Stage 4: PI-CMDR
             d_ref, C, c_bar, amb = self.picmdr(frame, frame_prev, action, depth)
 
@@ -102,6 +103,7 @@ class TestPPOWithMockEnv:
     @pytest.fixture(autouse=True)
     def setup(self):
         from policy.ppo_agent import PPOAgent
+
         self.agent = PPOAgent(state_dim=512, action_dim=2)
         self.env = make_mock_airsim_env()
 
@@ -116,7 +118,9 @@ class TestPPOWithMockEnv:
                 action.squeeze().detach().numpy()
             )
             next_state = torch.rand(1, 512)
-            transitions.append((state, action, log_prob, reward, value, terminated or truncated))
+            transitions.append(
+                (state, action, log_prob, reward, value, terminated or truncated)
+            )
             state = next_state if not (terminated or truncated) else torch.rand(1, 512)
 
         assert len(transitions) == 32
@@ -148,7 +152,9 @@ class TestLPCAndPGETIntegration:
         from training.pget import PGETController
 
         lpc = LPCScheduler(tau_low=0.3, tau_high=0.7, alpha=0.05, kappa_init=0.5)
-        pget = PGETController(truncation_thresh=0.8, belief_drift_weight=0.1, consecutive_K=5)
+        pget = PGETController(
+            truncation_thresh=0.8, belief_drift_weight=0.1, consecutive_K=5
+        )
 
         kappas = []
         for ep in range(20):
@@ -171,6 +177,6 @@ class TestLPCAndPGETIntegration:
             kappas.append(lpc.kappa)
 
         # Kappa should have changed over 20 episodes
-        assert len(set(round(k, 3) for k in kappas)) > 1, (
-            "LPC kappa never changed over 20 episodes"
-        )
+        assert (
+            len(set(round(k, 3) for k in kappas)) > 1
+        ), "LPC kappa never changed over 20 episodes"

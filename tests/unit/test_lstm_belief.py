@@ -5,20 +5,25 @@ Tests: hidden state shape, temporal update, stateful vs stateless runs.
 
 import pytest
 import torch
+
 from perception.lstm_belief import LSTMBelief
 
 
 class TestLSTMBelief:
-    INPUT_DIM = 256   # HAA-UQ output per-frame embedding
+    INPUT_DIM = 256  # HAA-UQ output per-frame embedding
     HIDDEN_DIM = 512
     SEQ_LEN = 8
 
     @pytest.fixture(autouse=True)
     def setup(self, device):
-        self.model = LSTMBelief(
-            input_dim=self.INPUT_DIM,
-            hidden_dim=self.HIDDEN_DIM,
-        ).to(device).eval()
+        self.model = (
+            LSTMBelief(
+                input_dim=self.INPUT_DIM,
+                hidden_dim=self.HIDDEN_DIM,
+            )
+            .to(device)
+            .eval()
+        )
         self.device = device
 
     def _make_seq(self, B=1):
@@ -64,10 +69,12 @@ class TestLSTMBelief:
             h_mid, state_mid = self.model(seq[:, :half, :])
             h_end, _ = self.model(seq[:, half:, :], hx=state_mid)
 
-        assert not torch.allclose(h_full, h_mid), "Mid-sequence output should differ from full"
-        assert torch.allclose(h_full, h_end, atol=1e-5), (
-            "Carried hidden state does not match full-sequence result"
-        )
+        assert not torch.allclose(
+            h_full, h_mid
+        ), "Mid-sequence output should differ from full"
+        assert torch.allclose(
+            h_full, h_end, atol=1e-5
+        ), "Carried hidden state does not match full-sequence result"
 
     # ── Numerical health ──────────────────────────────────────
     def test_no_nan(self):
