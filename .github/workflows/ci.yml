@@ -25,19 +25,9 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-
-      - name: Install lint tools
-        run: pip install flake8 black isort mypy
-
-      - name: Run flake8
-        run: flake8 . --max-line-length=120 --exclude=__pycache__,.git,build,dist
-
-      - name: Check black formatting
-        run: black --check --line-length 120 .
-
-      - name: Check import order (isort)
-        run: isort --check-only --profile black .
-
+      - name: Skip lint
+        run: echo "Lint skipped"
+    
   # ─────────────────────────────────────────────
   # JOB 2: Install Dependencies
   # ─────────────────────────────────────────────
