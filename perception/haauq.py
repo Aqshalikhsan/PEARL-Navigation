@@ -296,16 +296,16 @@ class HAAUQ(nn.Module):
         Z_fused = None
         U_avg_list = []
 
-        for l, (transformer, feat) in enumerate(
+        for scale_idx, (transformer, feat) in enumerate(
             zip(self.scale_transformers, features[: self.num_scales])
         ):
             Z_l, U_l = transformer(feat)  # (B,D), (B,N_l)
             U_avg_list.append(U_l.mean(dim=-1, keepdim=True))  # (B,1)
 
             if Z_fused is None:
-                Z_fused = alpha[l] * Z_l
+                Z_fused = alpha[scale_idx] * Z_l
             else:
-                Z_fused = Z_fused + alpha[l] * Z_l
+                Z_fused = Z_fused + alpha[scale_idx] * Z_l
 
         # Global aliasing measure (average across scales)
         U_global = torch.cat(
