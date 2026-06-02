@@ -1,11 +1,3 @@
-"""
-Stage 3: PPO + LPC + PGET Reinforcement Learning Training.
-
-Trains the full PEARL-Nav policy in AirSim/UE4.27.
-Run:
-    python training/train_ppo.py --config configs/config_ppo.yaml
-"""
-
 import argparse
 import os
 import sys
