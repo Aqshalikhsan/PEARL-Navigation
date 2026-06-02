@@ -5,19 +5,19 @@ Run:
                                      --checkpoint checkpoints/picmdr/best_picmdr.pth
 """
 
+from training.train_picmdr import (DepthPairDataset, build_depth_net,
+                                   depth_metrics)
+from perception.picmdr import PICMDR
+from tqdm import tqdm
+from torch.utils.data import DataLoader
+import yaml
+import torch
+import numpy as np
 import argparse
 import os
 import sys
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-import torch
-import numpy as np
-import yaml
-from torch.utils.data import DataLoader
-from tqdm import tqdm
-
-from training.train_picmdr import DepthPairDataset, depth_metrics, build_depth_net
-from perception.picmdr import PICMDR
 
 
 def evaluate(cfg_path: str, ckpt_path: str):
@@ -29,17 +29,17 @@ def evaluate(cfg_path: str, ckpt_path: str):
 
     depth_net = build_depth_net(cfg).to(device)
     picmdr = PICMDR(
-        depth_net            = depth_net,
-        fx                   = m.get("focal_length", 320.0),
-        fy                   = m.get("focal_length", 320.0),
-        cx                   = m.get("cx", 320.0),
-        cy                   = m.get("cy", 240.0),
-        width                = m.get("image_width",  640),
-        height               = m.get("image_height", 480),
-        refinement_step      = m.get("refinement_step",        0.01),
-        confidence_beta      = m.get("confidence_beta",         5.0),
-        confidence_threshold = m.get("confidence_threshold",    0.5),
-        refinement_iterations= m.get("refinement_iterations",     3),
+        depth_net=depth_net,
+        fx=m.get("focal_length", 320.0),
+        fy=m.get("focal_length", 320.0),
+        cx=m.get("cx", 320.0),
+        cy=m.get("cy", 240.0),
+        width=m.get("image_width", 640),
+        height=m.get("image_height", 480),
+        refinement_step=m.get("refinement_step", 0.01),
+        confidence_beta=m.get("confidence_beta", 5.0),
+        confidence_threshold=m.get("confidence_threshold", 0.5),
+        refinement_iterations=m.get("refinement_iterations", 3),
     ).to(device)
 
     if os.path.exists(ckpt_path):
@@ -48,22 +48,23 @@ def evaluate(cfg_path: str, ckpt_path: str):
         print(f"[eval_picmdr] Loaded: {ckpt_path}")
 
     dataset = DepthPairDataset(
-        root  = cfg["training"]["data_root"],
-        img_h = m.get("image_height", 480),
-        img_w = m.get("image_width",  640),
+        root=cfg["training"]["data_root"],
+        img_h=m.get("image_height", 480),
+        img_w=m.get("image_width", 640),
     )
     loader = DataLoader(dataset, batch_size=8, shuffle=False, num_workers=2)
 
     picmdr.eval()
-    base_metrics = {"abs_rel": [], "rmse": [], "delta_125": [], "scale_err": []}
-    ref_metrics  = {"abs_rel": [], "rmse": [], "delta_125": [], "scale_err": []}
+    base_metrics = {"abs_rel": [], "rmse": [],
+                    "delta_125": [], "scale_err": []}
+    ref_metrics = {"abs_rel": [], "rmse": [], "delta_125": [], "scale_err": []}
     c_bar_list, amb_list = [], []
 
     with torch.no_grad():
         for img_t, img_t1, action, depth_gt in tqdm(loader, desc="Evaluating"):
-            img_t    = img_t.to(device)
-            img_t1   = img_t1.to(device)
-            action   = action.to(device)
+            img_t = img_t.to(device)
+            img_t1 = img_t1.to(device)
+            action = action.to(device)
             depth_gt = depth_gt.to(device)
 
             # Baseline (no refinement)
@@ -75,7 +76,8 @@ def evaluate(cfg_path: str, ckpt_path: str):
                 base_metrics[k].append(v)
 
             # With PI-CMDR refinement
-            D_ref, C_t, C_bar, amb_ratio, d_t, _ = picmdr(img_t, img_t1, action)
+            D_ref, C_t, C_bar, amb_ratio, d_t, _ = picmdr(
+                img_t, img_t1, action)
             rm = depth_metrics(D_ref, depth_gt)
             for k, v in rm.items():
                 ref_metrics[k].append(v)
@@ -90,7 +92,7 @@ def evaluate(cfg_path: str, ckpt_path: str):
     print(f"{'-'*65}")
     for k in ["abs_rel", "rmse", "delta_125", "scale_err"]:
         base = float(np.mean(base_metrics[k]))
-        ref  = float(np.mean(ref_metrics[k]))
+        ref = float(np.mean(ref_metrics[k]))
         if k in ("delta_125",):
             imp = f"+{(ref - base)*100:.1f}%"
         else:
@@ -103,7 +105,8 @@ def evaluate(cfg_path: str, ckpt_path: str):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config",     default="configs/config_picmdr.yaml")
-    parser.add_argument("--checkpoint", default="checkpoints/picmdr/best_picmdr.pth")
+    parser.add_argument("--config", default="configs/config_picmdr.yaml")
+    parser.add_argument(
+        "--checkpoint", default="checkpoints/picmdr/best_picmdr.pth")
     args = parser.parse_args()
     evaluate(args.config, args.checkpoint)

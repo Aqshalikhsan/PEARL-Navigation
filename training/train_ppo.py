@@ -90,7 +90,7 @@ class RolloutBuffer:
         log_probs = torch.stack(self.log_probs)
 
         for start in range(0, T, batch_size):
-            b = idxs[start : start + batch_size]
+            b = idxs[start: start + batch_size]
             yield (
                 states[b].to(self.d),
                 actions[b].to(self.d),
@@ -253,7 +253,8 @@ def train(cfg_path: str):
 
             # Add uncertainty reward component to reward
             action_norm = float(np.linalg.norm(action_np))
-            r_unc = -cfg.get("reward", {}).get("lambda_u", 0.2) * A_t * action_norm
+            r_unc = -cfg.get("reward", {}).get("lambda_u",
+                                               0.2) * A_t * action_norm
             reward += r_unc
 
             ep_reward += reward
@@ -302,9 +303,11 @@ def train(cfg_path: str):
 
                         # Clipped PPO objective (Eq. 44)
                         surr1 = ratio * adv
-                        surr2 = ratio.clamp(1 - clip_ratio, 1 + clip_ratio) * adv
+                        surr2 = ratio.clamp(
+                            1 - clip_ratio, 1 + clip_ratio) * adv
                         actor_loss = (
-                            -torch.min(surr1, surr2).mean() - ent_coef * entropy
+                            -torch.min(surr1, surr2).mean() -
+                            ent_coef * entropy
                         )
 
                         actor_opt.zero_grad()
@@ -316,7 +319,8 @@ def train(cfg_path: str):
                         val_loss = val_coef * ((val_pred - ret) ** 2).mean()
                         critic_opt.zero_grad()
                         val_loss.backward()
-                        nn.utils.clip_grad_norm_(agent.critic.parameters(), max_grad)
+                        nn.utils.clip_grad_norm_(
+                            agent.critic.parameters(), max_grad)
                         critic_opt.step()
 
                         logger.record("ppo/actor_loss", actor_loss.item())
@@ -376,7 +380,8 @@ def train(cfg_path: str):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="configs/config_ppo.yaml")
-    parser.add_argument("--airsim_config", default="configs/config_airsim.yaml")
+    parser.add_argument("--airsim_config",
+                        default="configs/config_airsim.yaml")
     args = parser.parse_args()
     # Inject airsim config path
     with open(args.config) as f:

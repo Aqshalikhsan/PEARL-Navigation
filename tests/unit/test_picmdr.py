@@ -6,6 +6,7 @@ Tests: depth refinement output, confidence map range, reprojection loss,
 
 import pytest
 import torch
+
 from perception.picmdr import PICMDR
 
 
@@ -14,19 +15,25 @@ class TestPICMDR:
 
     @pytest.fixture(autouse=True)
     def setup(self, device):
-        self.model = PICMDR(
-            refinement_step=0.01,
-            confidence_beta=5.0,
-            confidence_thresh=0.5,
-        ).to(device).eval()
+        self.model = (
+            PICMDR(
+                refinement_step=0.01,
+                confidence_beta=5.0,
+                confidence_thresh=0.5,
+            )
+            .to(device)
+            .eval()
+        )
         self.device = device
 
     def _frames(self, B=1):
         """Return frame_t, frame_t1, action, initial_depth."""
         frame_t = torch.rand(B, 3, self.H, self.W, device=self.device)
         frame_t1 = torch.rand(B, 3, self.H, self.W, device=self.device)
-        action = torch.tensor([[1.0, 0.0]] * B, device=self.device)  # [vx, omega_z]
-        depth_init = torch.rand(B, 1, self.H, self.W, device=self.device) * 10.0
+        action = torch.tensor(
+            [[1.0, 0.0]] * B, device=self.device)  # [vx, omega_z]
+        depth_init = torch.rand(B, 1, self.H, self.W,
+                                device=self.device) * 10.0
         return frame_t, frame_t1, action, depth_init
 
     # ── Shape & range ─────────────────────────────────────────
@@ -40,7 +47,8 @@ class TestPICMDR:
         ft, ft1, a, d = self._frames()
         with torch.no_grad():
             _, C, _, _ = self.model(ft, ft1, a, d)
-        assert (C >= 0).all() and (C <= 1).all(), "Confidence C_t must be in [0, 1]"
+        assert (C >= 0).all() and (C <= 1).all(
+        ), "Confidence C_t must be in [0, 1]"
 
     def test_global_confidence_scalar(self):
         ft, ft1, a, d = self._frames()
@@ -66,10 +74,11 @@ class TestPICMDR:
         with torch.no_grad():
             d_refined, _, _, _ = self.model(ft, ft1, a, d)
             err_init = self.model.reprojection_error(ft, ft1, a, d).mean()
-            err_refined = self.model.reprojection_error(ft, ft1, a, d_refined).mean()
-        assert err_refined <= err_init + 1e-3, (
-            f"PI correction increased reprojection error: {err_init:.4f} -> {err_refined:.4f}"
-        )
+            err_refined = self.model.reprojection_error(
+                ft, ft1, a, d_refined).mean()
+        assert (
+            err_refined <= err_init + 1e-3
+        ), f"PI correction increased reprojection error: {err_init:.4f} -> {err_refined:.4f}"
 
     # ── Numerical health ──────────────────────────────────────
     def test_no_nan(self):

@@ -5,6 +5,7 @@ Tests: Psi_t computation, truncation trigger, K-step streak, reset.
 
 import pytest
 import torch
+
 from training.pget import PGETController
 
 
@@ -60,7 +61,9 @@ class TestPGETController:
         # One low step — should reset streak
         self.pget.step(ambiguity=0.1, belief_drift=0.0)
         # Now K-1 more high steps → should NOT truncate (counter reset)
-        results = [self.pget.step(ambiguity=0.85, belief_drift=0.0) for _ in range(self.K - 1)]
+        results = [
+            self.pget.step(ambiguity=0.85, belief_drift=0.0) for _ in range(self.K - 1)
+        ]
         assert not any(results), "Truncation fired despite streak reset"
 
     # ── Reset ─────────────────────────────────────────────────
@@ -82,9 +85,7 @@ class TestPGETController:
     # ── Belief drift contribution ─────────────────────────────
     def test_belief_drift_increases_psi(self):
         psi_no_drift = self.pget.compute_psi(
-            torch.tensor(0.5), torch.tensor(0.0)
-        )
+            torch.tensor(0.5), torch.tensor(0.0))
         psi_with_drift = self.pget.compute_psi(
-            torch.tensor(0.5), torch.tensor(2.0)
-        )
+            torch.tensor(0.5), torch.tensor(2.0))
         assert psi_with_drift > psi_no_drift

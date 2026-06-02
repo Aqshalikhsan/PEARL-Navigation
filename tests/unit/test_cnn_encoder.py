@@ -5,6 +5,7 @@ Tests: output shape, feature pyramid, gradient flow.
 
 import pytest
 import torch
+
 from perception.cnn_encoder import CNNEncoder
 
 
@@ -34,9 +35,7 @@ class TestCNNEncoder:
         x = single_rgb.to(device)
         with torch.no_grad():
             feat = self.model(x)
-        assert feat.shape[-1] == 256, (
-            f"Expected embed_dim=256, got {feat.shape[-1]}"
-        )
+        assert feat.shape[-1] == 256, f"Expected embed_dim=256, got {feat.shape[-1]}"
 
     def test_gradient_flows(self, single_rgb, device):
         """Gradients must flow back through the encoder."""
@@ -61,4 +60,6 @@ class TestCNNEncoder:
         with torch.no_grad():
             out1 = self.model(x)
             out2 = self.model(x)
-        assert torch.allclose(out1, out2), "CNN encoder is non-deterministic in eval mode"
+        assert torch.allclose(
+            out1, out2
+        ), "CNN encoder is non-deterministic in eval mode"

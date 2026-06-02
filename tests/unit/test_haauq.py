@@ -7,6 +7,7 @@ Tests: uncertainty output, aliasing penalty, attention modification,
 import pytest
 import torch
 import torch.nn.functional as F
+
 from perception.haauq import HAAUQ
 
 
@@ -16,12 +17,16 @@ class TestHAAUQ:
         # HAA-UQ takes CNN feature tokens (B, N_tokens, embed_dim)
         self.embed_dim = 256
         self.n_tokens = 196  # e.g. ViT 14×14 patch grid on 224-resized input
-        self.model = HAAUQ(
-            embed_dim=self.embed_dim,
-            num_heads=8,
-            similarity_threshold=0.85,
-            uncertainty_influence=0.3,
-        ).to(device).eval()
+        self.model = (
+            HAAUQ(
+                embed_dim=self.embed_dim,
+                num_heads=8,
+                similarity_threshold=0.85,
+                uncertainty_influence=0.3,
+            )
+            .to(device)
+            .eval()
+        )
 
     def _make_tokens(self, B=2, device="cpu"):
         return torch.rand(B, self.n_tokens, self.embed_dim, device=device)
@@ -61,9 +66,9 @@ class TestHAAUQ:
             _, sigma_high = self.model(identical)
             _, sigma_low = self.model(random)
 
-        assert sigma_high.mean() > sigma_low.mean(), (
-            "Identical (aliased) tokens should yield higher uncertainty than random tokens"
-        )
+        assert (
+            sigma_high.mean() > sigma_low.mean()
+        ), "Identical (aliased) tokens should yield higher uncertainty than random tokens"
 
     # ── Numerical stability ───────────────────────────────────
     def test_no_nan(self, device):

@@ -11,6 +11,7 @@ from typing import Optional
 
 try:
     from pymavlink import mavutil
+
     MAVLINK_AVAILABLE = True
 except ImportError:
     MAVLINK_AVAILABLE = False
@@ -20,29 +21,30 @@ except ImportError:
 @dataclass
 class TelemetryData:
     """Latest snapshot of flight telemetry."""
+
     # Attitude
-    roll_deg:     float = 0.0
-    pitch_deg:    float = 0.0
-    yaw_deg:      float = 0.0
+    roll_deg: float = 0.0
+    pitch_deg: float = 0.0
+    yaw_deg: float = 0.0
     # Position (if GPS enabled)
-    lat:          float = 0.0
-    lon:          float = 0.0
-    alt_m:        float = 0.0
+    lat: float = 0.0
+    lon: float = 0.0
+    alt_m: float = 0.0
     # Velocity
-    vx_ms:        float = 0.0
-    vy_ms:        float = 0.0
-    vz_ms:        float = 0.0
+    vx_ms: float = 0.0
+    vy_ms: float = 0.0
+    vz_ms: float = 0.0
     # Power
-    battery_v:    float = 16.8
-    battery_pct:  float = 100.0
+    battery_v: float = 16.8
+    battery_pct: float = 100.0
     # Status
-    armed:        bool  = False
-    flight_mode:  str   = "UNKNOWN"
-    is_flying:    bool  = False
+    armed: bool = False
+    flight_mode: str = "UNKNOWN"
+    is_flying: bool = False
     # Timing
-    timestamp:    float = field(default_factory=time.time)
+    timestamp: float = field(default_factory=time.time)
     # Safety
-    min_dist_m:   float = 99.0     # from distance sensor if available
+    min_dist_m: float = 99.0  # from distance sensor if available
 
 
 class MAVLinkTelemetry:
@@ -52,23 +54,23 @@ class MAVLinkTelemetry:
     """
 
     def __init__(self, cfg: dict):
-        mav_cfg        = cfg.get("mavlink", {})
+        mav_cfg = cfg.get("mavlink", {})
         self.connection_str = mav_cfg.get("connection", "udp:127.0.0.1:14550")
-        self.log_telemetry  = mav_cfg.get("log_telemetry", True)
-        self.log_path       = mav_cfg.get("log_path", "logs/flight_logs/")
+        self.log_telemetry = mav_cfg.get("log_telemetry", True)
+        self.log_path = mav_cfg.get("log_path", "logs/flight_logs/")
 
-        self._data    = TelemetryData()
-        self._lock    = threading.Lock()
+        self._data = TelemetryData()
+        self._lock = threading.Lock()
         self._running = False
-        self._thread  = None
-        self._conn    = None
+        self._thread = None
+        self._conn = None
 
         # Safety thresholds from deploy config
         safety_cfg = cfg.get("safety", {})
-        self.battery_min_v   = safety_cfg.get("battery_min_voltage", 14.0)
-        self.max_mission_sec = safety_cfg.get("max_mission_time",    300)
+        self.battery_min_v = safety_cfg.get("battery_min_voltage", 14.0)
+        self.max_mission_sec = safety_cfg.get("max_mission_time", 300)
 
-        self._log_file   = None
+        self._log_file = None
         self._start_time = None
 
     # ── Public API ───────────────────────────────────────────────────────
@@ -76,6 +78,7 @@ class MAVLinkTelemetry:
     def start(self):
         """Start background telemetry thread."""
         import os
+
         os.makedirs(self.log_path, exist_ok=True)
 
         if self.log_telemetry:
@@ -87,9 +90,9 @@ class MAVLinkTelemetry:
             )
             print(f"[MAVLink] Logging to {log_fn}")
 
-        self._running    = True
+        self._running = True
         self._start_time = time.time()
-        self._thread     = threading.Thread(target=self._listen_loop, daemon=True)
+        self._thread = threading.Thread(target=self._listen_loop, daemon=True)
         self._thread.start()
         print(f"[MAVLink] Started — {self.connection_str}")
 
@@ -110,13 +113,15 @@ class MAVLinkTelemetry:
         """Thread-safe snapshot of latest telemetry."""
         with self._lock:
             import copy
+
             return copy.copy(self._data)
 
     def is_safe(self) -> bool:
         """Check basic safety conditions — call every inference step."""
         d = self.get_telemetry()
         if d.battery_v < self.battery_min_v:
-            print(f"[MAVLink] LOW BATTERY: {d.battery_v:.1f}V < {self.battery_min_v}V")
+            print(
+                f"[MAVLink] LOW BATTERY: {d.battery_v:.1f}V < {self.battery_min_v}V")
             return False
         elapsed = time.time() - (self._start_time or time.time())
         if elapsed > self.max_mission_sec:
@@ -137,8 +142,10 @@ class MAVLinkTelemetry:
         try:
             self._conn = mavutil.mavlink_connection(self.connection_str)
             self._conn.wait_heartbeat(timeout=5)
-            print(f"[MAVLink] Heartbeat received from system "
-                  f"{self._conn.target_system}")
+            print(
+                f"[MAVLink] Heartbeat received from system "
+                f"{self._conn.target_system}"
+            )
             return True
         except Exception as e:
             print(f"[MAVLink] Connection failed: {e}")
@@ -152,6 +159,7 @@ class MAVLinkTelemetry:
             return
 
         import math
+
         while self._running:
             try:
                 msg = self._conn.recv_match(blocking=True, timeout=0.5)
@@ -161,21 +169,21 @@ class MAVLinkTelemetry:
 
                 with self._lock:
                     if mt == "ATTITUDE":
-                        self._data.roll_deg  = math.degrees(msg.roll)
+                        self._data.roll_deg = math.degrees(msg.roll)
                         self._data.pitch_deg = math.degrees(msg.pitch)
-                        self._data.yaw_deg   = math.degrees(msg.yaw)
+                        self._data.yaw_deg = math.degrees(msg.yaw)
                         self._data.timestamp = time.time()
 
                     elif mt == "GLOBAL_POSITION_INT":
-                        self._data.lat   = msg.lat  / 1e7
-                        self._data.lon   = msg.lon  / 1e7
-                        self._data.alt_m = msg.alt  / 1000.0
-                        self._data.vx_ms = msg.vx   / 100.0
-                        self._data.vy_ms = msg.vy   / 100.0
-                        self._data.vz_ms = msg.vz   / 100.0
+                        self._data.lat = msg.lat / 1e7
+                        self._data.lon = msg.lon / 1e7
+                        self._data.alt_m = msg.alt / 1000.0
+                        self._data.vx_ms = msg.vx / 100.0
+                        self._data.vy_ms = msg.vy / 100.0
+                        self._data.vz_ms = msg.vz / 100.0
 
                     elif mt == "SYS_STATUS":
-                        self._data.battery_v   = msg.voltage_battery / 1000.0
+                        self._data.battery_v = msg.voltage_battery / 1000.0
                         self._data.battery_pct = msg.battery_remaining
 
                     elif mt == "HEARTBEAT":
@@ -205,17 +213,18 @@ class MAVLinkTelemetry:
     def _mock_loop(self):
         """Simulate reasonable telemetry values for testing."""
         import math
+
         t0 = time.time()
         while self._running:
             t = time.time() - t0
             with self._lock:
-                self._data.roll_deg   = 2.0 * math.sin(t * 0.5)
-                self._data.pitch_deg  = 1.5 * math.cos(t * 0.3)
-                self._data.yaw_deg    = (t * 15.0) % 360
-                self._data.alt_m      = 2.5 + 0.1 * math.sin(t)
-                self._data.battery_v  = max(14.5, 16.8 - t * 0.002)
-                self._data.battery_pct= max(20.0, 100.0 - t * 0.1)
-                self._data.armed      = True
-                self._data.is_flying  = True
-                self._data.timestamp  = time.time()
-            time.sleep(0.05)   # 20 Hz mock
+                self._data.roll_deg = 2.0 * math.sin(t * 0.5)
+                self._data.pitch_deg = 1.5 * math.cos(t * 0.3)
+                self._data.yaw_deg = (t * 15.0) % 360
+                self._data.alt_m = 2.5 + 0.1 * math.sin(t)
+                self._data.battery_v = max(14.5, 16.8 - t * 0.002)
+                self._data.battery_pct = max(20.0, 100.0 - t * 0.1)
+                self._data.armed = True
+                self._data.is_flying = True
+                self._data.timestamp = time.time()
+            time.sleep(0.05)  # 20 Hz mock

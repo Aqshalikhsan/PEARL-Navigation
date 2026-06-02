@@ -4,10 +4,10 @@ Unit tests for policy/ppo_agent.py, actor.py, critic.py
 
 import pytest
 import torch
+
 from policy.actor import GaussianActor
 from policy.critic import ValueCritic
 from policy.ppo_agent import PPOAgent
-
 
 STATE_DIM = 512
 ACTION_DIM = 2
@@ -35,7 +35,9 @@ class TestGaussianActor:
         s = dummy_state_batch.to(self.device)
         with torch.no_grad():
             _, log_std = self.actor(s)
-        assert (log_std >= -20).all() and (log_std <= 2).all(), (
+        assert (log_std >= -20).all() and (
+            log_std <= 2
+        ).all(), (
             f"log_std out of [-20, 2]: min={log_std.min():.3f} max={log_std.max():.3f}"
         )
 
@@ -135,7 +137,8 @@ class TestPPOAgent:
         assert not torch.isnan(advantages).any()
 
     def test_ppo_update_runs(self):
-        states, actions, rewards, dones, log_probs_old, values = self._rollout(T=64)
+        states, actions, rewards, dones, log_probs_old, values = self._rollout(
+            T=64)
         next_value = torch.tensor([0.0])
         advantages = self.agent.compute_gae(rewards, values, dones, next_value)
         returns = advantages + values
@@ -145,9 +148,8 @@ class TestPPOAgent:
         )
         assert "actor_loss" in loss_info
         assert "critic_loss" in loss_info
-        assert not any(
-            torch.isnan(torch.tensor(v)).item() for v in loss_info.values()
-        )
+        assert not any(torch.isnan(torch.tensor(v)).item()
+                       for v in loss_info.values())
 
     def test_clip_ratio_respected(self):
         """
@@ -169,7 +171,9 @@ class TestPPOAgent:
         ratio = (log_probs_new - log_probs_old).exp()
         # Most ratios should be near 1 after just one update
         within_clip = ((ratio >= 0.5) & (ratio <= 2.0)).float().mean()
-        assert within_clip > 0.8, f"Too many ratios outside [0.5, 2.0]: {within_clip:.2f}"
+        assert (
+            within_clip > 0.8
+        ), f"Too many ratios outside [0.5, 2.0]: {within_clip:.2f}"
 
     def test_save_load_checkpoint(self, tmp_path):
         path = tmp_path / "test_ppo.pth"
@@ -179,7 +183,5 @@ class TestPPOAgent:
         agent2 = PPOAgent(STATE_DIM, ACTION_DIM)
         agent2.load(str(path))
         # Verify weights are equal
-        for p1, p2 in zip(
-            self.agent.actor.parameters(), agent2.actor.parameters()
-        ):
+        for p1, p2 in zip(self.agent.actor.parameters(), agent2.actor.parameters()):
             assert torch.allclose(p1, p2)

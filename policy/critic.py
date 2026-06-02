@@ -27,7 +27,7 @@ class Critic(nn.Module):
 
         # Small init for output layer
         nn.init.uniform_(self.net[-1].weight, -3e-3, 3e-3)
-        nn.init.uniform_(self.net[-1].bias,   -3e-3, 3e-3)
+        nn.init.uniform_(self.net[-1].bias, -3e-3, 3e-3)
 
     def forward(self, s_t: torch.Tensor) -> torch.Tensor:
         """

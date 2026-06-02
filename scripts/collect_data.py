@@ -9,13 +9,14 @@ Run:
 """
 
 import argparse
+import math
 import os
+import random
 import sys
 import time
-import math
-import random
-import numpy as np
+
 import cv2
+import numpy as np
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -25,12 +26,12 @@ def collect(cfg_path: str, output_dir: str, n_frames: int):
     with open(cfg_path) as f:
         cfg = yaml.safe_load(f)
 
-    conn   = cfg.get("connection", {})
-    cam    = cfg.get("camera", {})
-    drone  = cfg.get("drone", {})
-    W      = cam.get("width",  640)
-    H      = cam.get("height", 480)
-    vehicle= conn.get("vehicle_name", "PearNav_Drone")
+    conn = cfg.get("connection", {})
+    cam = cfg.get("camera", {})
+    drone = cfg.get("drone", {})
+    W = cam.get("width", 640)
+    H = cam.get("height", 480)
+    vehicle = conn.get("vehicle_name", "PearNav_Drone")
 
     # Output dirs
     for sub in ["rgb_t", "rgb_t1", "depth_gt"]:
@@ -44,8 +45,7 @@ def collect(cfg_path: str, output_dir: str, n_frames: int):
         return
 
     client = airsim.MultirotorClient(
-        ip   = conn.get("host",  "127.0.0.1"),
-        port = conn.get("port",  41451)
+        ip=conn.get("host", "127.0.0.1"), port=conn.get("port", 41451)
     )
     client.confirmConnection()
     client.enableApiControl(True, vehicle)
@@ -57,42 +57,58 @@ def collect(cfg_path: str, output_dir: str, n_frames: int):
     client.moveToZAsync(hover_alt, 1.0, vehicle_name=vehicle).join()
     time.sleep(0.5)
 
-    actions     = []
-    max_speed   = drone.get("max_forward_speed", 2.5)
+    actions = []
+    max_speed = drone.get("max_forward_speed", 2.5)
     max_yaw_deg = 120.0
 
     print(f"[collect_data] Collecting {n_frames} frame pairs...")
     for i in range(n_frames):
         # Random action for diverse coverage
-        v_x     = random.uniform(-max_speed * 0.5, max_speed * 0.8)
+        v_x = random.uniform(-max_speed * 0.5, max_speed * 0.8)
         omega_z = random.uniform(-max_yaw_deg * 0.5, max_yaw_deg * 0.5)
-        action  = np.array([v_x, math.radians(omega_z)], dtype=np.float32)
+        action = np.array([v_x, math.radians(omega_z)], dtype=np.float32)
 
         # Capture frame t
-        responses_t = client.simGetImages([
-            airsim.ImageRequest("front_center", airsim.ImageType.Scene,       False, False),
-            airsim.ImageRequest("front_center", airsim.ImageType.DepthPerspective, True, False),
-        ], vehicle_name=vehicle)
+        responses_t = client.simGetImages(
+            [
+                airsim.ImageRequest(
+                    "front_center", airsim.ImageType.Scene, False, False
+                ),
+                airsim.ImageRequest(
+                    "front_center", airsim.ImageType.DepthPerspective, True, False
+                ),
+            ],
+            vehicle_name=vehicle,
+        )
 
         # Execute action
         client.moveByVelocityAsync(
-            v_x, 0, 0, duration=0.1,
+            v_x,
+            0,
+            0,
+            duration=0.1,
             yaw_mode=airsim.YawMode(is_rate=True, yaw_or_rate=omega_z),
-            vehicle_name=vehicle
+            vehicle_name=vehicle,
         ).join()
 
         # Capture frame t+1
-        responses_t1 = client.simGetImages([
-            airsim.ImageRequest("front_center", airsim.ImageType.Scene, False, False),
-        ], vehicle_name=vehicle)
+        responses_t1 = client.simGetImages(
+            [
+                airsim.ImageRequest(
+                    "front_center", airsim.ImageType.Scene, False, False
+                ),
+            ],
+            vehicle_name=vehicle,
+        )
 
         # Save rgb_t
         if len(responses_t[0].image_data_uint8) > 0:
-            rgb_t = np.frombuffer(responses_t[0].image_data_uint8,
-                                  dtype=np.uint8).reshape(H, W, 3)
+            rgb_t = np.frombuffer(
+                responses_t[0].image_data_uint8, dtype=np.uint8
+            ).reshape(H, W, 3)
             cv2.imwrite(
                 os.path.join(output_dir, "rgb_t", f"{i:06d}.png"),
-                cv2.cvtColor(rgb_t, cv2.COLOR_RGB2BGR)
+                cv2.cvtColor(rgb_t, cv2.COLOR_RGB2BGR),
             )
 
         # Save depth_gt
@@ -100,15 +116,17 @@ def collect(cfg_path: str, output_dir: str, n_frames: int):
             depth = airsim.list_to_2d_float_array(
                 responses_t[1].image_data_float, W, H
             ).astype(np.float32)
-            np.save(os.path.join(output_dir, "depth_gt", f"{i:06d}.npy"), depth)
+            np.save(os.path.join(
+                output_dir, "depth_gt", f"{i:06d}.npy"), depth)
 
         # Save rgb_t1
         if len(responses_t1[0].image_data_uint8) > 0:
-            rgb_t1 = np.frombuffer(responses_t1[0].image_data_uint8,
-                                   dtype=np.uint8).reshape(H, W, 3)
+            rgb_t1 = np.frombuffer(
+                responses_t1[0].image_data_uint8, dtype=np.uint8
+            ).reshape(H, W, 3)
             cv2.imwrite(
                 os.path.join(output_dir, "rgb_t1", f"{i:06d}.png"),
-                cv2.cvtColor(rgb_t1, cv2.COLOR_RGB2BGR)
+                cv2.cvtColor(rgb_t1, cv2.COLOR_RGB2BGR),
             )
 
         actions.append(action)
@@ -118,15 +136,16 @@ def collect(cfg_path: str, output_dir: str, n_frames: int):
 
         # Reset if drone drifts out of bounds
         if (i + 1) % 500 == 0:
-            x, y, z = cfg.get("environment", {}).get(
-                "spawn_positions", {}
-            ).get("free_navigation", {}).get("start", [0, 0, -2.5])
-            pose = airsim.Pose(
-                airsim.Vector3r(x, y, z),
-                airsim.Quaternionr(0, 0, 0, 1)
+            x, y, z = (
+                cfg.get("environment", {})
+                .get("spawn_positions", {})
+                .get("free_navigation", {})
+                .get("start", [0, 0, -2.5])
             )
-            client.simSetVehiclePose(pose, ignore_collision=True,
-                                     vehicle_name=vehicle)
+            pose = airsim.Pose(airsim.Vector3r(x, y, z),
+                               airsim.Quaternionr(0, 0, 0, 1))
+            client.simSetVehiclePose(
+                pose, ignore_collision=True, vehicle_name=vehicle)
             time.sleep(0.2)
 
     # Save actions
@@ -143,14 +162,16 @@ def _generate_mock_data(output_dir: str, n: int, H: int, W: int):
     actions = []
     for i in range(n):
         rgb = np.random.randint(0, 255, (H, W, 3), dtype=np.uint8)
-        cv2.imwrite(os.path.join(output_dir, "rgb_t",  f"{i:06d}.png"), rgb)
+        cv2.imwrite(os.path.join(output_dir, "rgb_t", f"{i:06d}.png"), rgb)
         cv2.imwrite(os.path.join(output_dir, "rgb_t1", f"{i:06d}.png"), rgb)
         depth = np.random.uniform(0.5, 20.0, (H, W)).astype(np.float32)
         np.save(os.path.join(output_dir, "depth_gt", f"{i:06d}.npy"), depth)
-        actions.append(np.array([
-            np.random.uniform(-1.0, 2.0),
-            np.random.uniform(-0.5, 0.5)
-        ], dtype=np.float32))
+        actions.append(
+            np.array(
+                [np.random.uniform(-1.0, 2.0), np.random.uniform(-0.5, 0.5)],
+                dtype=np.float32,
+            )
+        )
     np.save(os.path.join(output_dir, "actions.npy"), np.stack(actions))
     print("[collect_data] Mock data generated.")
 

@@ -3,9 +3,9 @@ ONNX export smoke test for all PEARL-Nav modules.
 Verifies: export runs, ONNX graph validates, onnxruntime inference matches PyTorch output.
 """
 
+import numpy as np
 import pytest
 import torch
-import numpy as np
 
 onnx = pytest.importorskip("onnx")
 ort = pytest.importorskip("onnxruntime")
@@ -27,7 +27,9 @@ class TestONNXExportCNNEncoder:
         path = str(tmp_path / "cnn_encoder.onnx")
 
         torch.onnx.export(
-            model, dummy, path,
+            model,
+            dummy,
+            path,
             input_names=["frame"],
             output_names=["features"],
             opset_version=17,
@@ -53,7 +55,9 @@ class TestONNXExportHAAUQ:
         path = str(tmp_path / "haauq.onnx")
 
         torch.onnx.export(
-            model, dummy, path,
+            model,
+            dummy,
+            path,
             input_names=["tokens"],
             output_names=["Z", "sigma"],
             opset_version=17,
@@ -78,7 +82,9 @@ class TestONNXExportPPOActor:
         path = str(tmp_path / "actor.onnx")
 
         torch.onnx.export(
-            model, dummy, path,
+            model,
+            dummy,
+            path,
             input_names=["state"],
             output_names=["mu", "log_std"],
             opset_version=17,
@@ -100,7 +106,8 @@ class TestONNXExportScript:
 
     def test_script_runs(self, tmp_path, monkeypatch):
         """Run the export script with a randomly initialised checkpoint."""
-        import importlib.util, sys
+        import importlib.util
+        import sys
 
         # Patch checkpoint path to a temp file
         monkeypatch.setenv("PEARL_ONNX_OUT_DIR", str(tmp_path))
