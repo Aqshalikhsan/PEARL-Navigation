@@ -1,11 +1,3 @@
-"""
-Stage 1: HAA-UQ Perception Training.
-
-Trains CNN + HAA-UQ on Oil Palm datasets (V1, V2, Simulation).
-Run:
-    python training/train_haauq.py --config configs/config_haauq.yaml
-"""
-
 import argparse
 import os
 import sys
