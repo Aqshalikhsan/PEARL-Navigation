@@ -19,7 +19,17 @@ ATOL = 1e-4
 
 
 def _to_numpy(t):
-    return t.detach().cpu().numpy()
+    """
+    Convert torch tensor to numpy without relying on
+    torch->numpy bridge (which sometimes fails in CI).
+    """
+    if isinstance(t, np.ndarray):
+        return t
+
+    return np.array(
+        t.detach().cpu().tolist(),
+        dtype=np.float32,
+    )
 
 
 class TestONNXExportCNNEncoder:
