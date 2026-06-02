@@ -6,22 +6,25 @@ Run:
     python training/train_ppo.py --config configs/config_ppo.yaml
 """
 
-from training.logger import TrainLogger
-from training.pget import PGETMonitor
-from training.curriculum import LPCScheduler
+import argparse
+import os
+import sys
+from collections import deque
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.optim as optim
+import yaml
+
 from envs.airsim_env import AirSimEnv
 from perception.depth_nets.depthanything_wrapper import DepthAnythingWrapper
 from perception.picmdr import PICMDR
 from policy.ppo_agent import PEARLNavAgent
-from collections import deque
-import yaml
-import numpy as np
-import torch.optim as optim
-import torch.nn as nn
-import torch
-import argparse
-import os
-import sys
+from training.curriculum import LPCScheduler
+from training.logger import TrainLogger
+from training.pget import PGETMonitor
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -29,8 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 class RolloutBuffer:
     """Stores one rollout of (s, a, r, log_pi, V, done) for PPO update."""
 
-    def __init__(self, rollout_len: int, latent_dim: int,
-                 action_dim: int, device: torch.device):
+    def __init__(self, rollout_len: int, latent_dim: int, action_dim: int, device: torch.device):
         self.L = rollout_len
         self.d = device
         self.reset()
@@ -56,11 +58,7 @@ class RolloutBuffer:
     def is_full(self):
         return self.ptr >= self.L
 
-    def compute_returns(
-            self,
-            last_value: float,
-            gamma: float,
-            gae_lambda: float):
+    def compute_returns(self, last_value: float, gamma: float, gae_lambda: float):
         """Compute GAE advantages and returns."""
         T = len(self.rewards)
         advantages = np.zeros(T, dtype=np.float32)
@@ -68,8 +66,7 @@ class RolloutBuffer:
         vals_np = np.array([v.item() for v in self.values] + [last_value])
 
         for t in reversed(range(T)):
-            delta = self.rewards[t] + gamma * \
-                vals_np[t + 1] * (1 - self.dones[t]) - vals_np[t]
+            delta = self.rewards[t] + gamma * vals_np[t + 1] * (1 - self.dones[t]) - vals_np[t]
             gae = delta + gamma * gae_lambda * (1 - self.dones[t]) * gae
             advantages[t] = gae
 
@@ -86,7 +83,7 @@ class RolloutBuffer:
         log_probs = torch.stack(self.log_probs)
 
         for start in range(0, T, batch_size):
-            b = idxs[start:start + batch_size]
+            b = idxs[start : start + batch_size]
             yield (
                 states[b].to(self.d),
                 actions[b].to(self.d),
@@ -106,10 +103,8 @@ def load_perception_weights(agent: PEARLNavAgent, cfg: dict, device):
         ck = torch.load(haauq_ckpt, map_location=device)
         # Load only haauq sub-keys
         state = ck.get("model", ck)
-        haauq_state = {k.replace("haauq.", ""): v
-                       for k, v in state.items() if "haauq" in k}
-        cnn_state = {k.replace("cnn.", ""): v
-                     for k, v in state.items() if k.startswith("cnn.")}
+        haauq_state = {k.replace("haauq.", ""): v for k, v in state.items() if "haauq" in k}
+        cnn_state = {k.replace("cnn.", ""): v for k, v in state.items() if k.startswith("cnn.")}
         if haauq_state:
             agent.haauq.load_state_dict(haauq_state, strict=False)
         if cnn_state:
@@ -117,16 +112,14 @@ def load_perception_weights(agent: PEARLNavAgent, cfg: dict, device):
         print(f"[train_ppo] Loaded HAA-UQ from {haauq_ckpt}")
 
     picmdr_ckpt = pw.get("picmdr_checkpoint", "")
-    if picmdr_ckpt and os.path.exists(
-            picmdr_ckpt) and agent.picmdr is not None:
+    if picmdr_ckpt and os.path.exists(picmdr_ckpt) and agent.picmdr is not None:
         ck = torch.load(picmdr_ckpt, map_location=device)
         agent.picmdr.load_state_dict(ck.get("model", ck), strict=False)
         print(f"[train_ppo] Loaded PI-CMDR from {picmdr_ckpt}")
 
     freeze = pw.get("freeze_perception", False)
     if freeze:
-        for p in list(agent.cnn.parameters()) + \
-                list(agent.haauq.parameters()):
+        for p in list(agent.cnn.parameters()) + list(agent.haauq.parameters()):
             p.requires_grad_(False)
         print("[train_ppo] Perception backbone frozen.")
 
@@ -177,11 +170,11 @@ def train(cfg_path: str):
     # ── Optimizers ───────────────────────────────────────────────────────
     ppo_cfg = cfg["ppo"]
     actor_opt = optim.Adam(
-        list(agent.actor.parameters()) +
-        list(agent.lstm_belief.parameters()) +
-        list(agent.cnn.parameters()) +
-        list(agent.haauq.parameters()),
-        lr=ppo_cfg["actor_lr"]
+        list(agent.actor.parameters())
+        + list(agent.lstm_belief.parameters())
+        + list(agent.cnn.parameters())
+        + list(agent.haauq.parameters()),
+        lr=ppo_cfg["actor_lr"],
     )
     critic_opt = optim.Adam(agent.critic.parameters(), lr=ppo_cfg["critic_lr"])
 
@@ -191,8 +184,7 @@ def train(cfg_path: str):
 
     # ── Rollout buffer ───────────────────────────────────────────────────
     rollout_len = ppo_cfg.get("rollout_length", 2048)
-    buffer = RolloutBuffer(rollout_len, cfg["policy"]["latent_dim"],
-                           cfg["policy"]["action_dim"], device)
+    buffer = RolloutBuffer(rollout_len, cfg["policy"]["latent_dim"], cfg["policy"]["action_dim"], device)
 
     # ── Logging / checkpoints ────────────────────────────────────────────
     logger = TrainLogger(cfg["logging"]["log_dir"], tag="PPO")
@@ -248,8 +240,7 @@ def train(cfg_path: str):
 
             # Add uncertainty reward component to reward
             action_norm = float(np.linalg.norm(action_np))
-            r_unc = -cfg.get("reward", {}).get("lambda_u",
-                                               0.2) * A_t * action_norm
+            r_unc = -cfg.get("reward", {}).get("lambda_u", 0.2) * A_t * action_norm
             reward += r_unc
 
             ep_reward += reward
@@ -257,9 +248,14 @@ def train(cfg_path: str):
 
             # Store in rollout buffer
             s_t, _, _ = agent.encode(obs_tensor, None, prev_action, hidden)
-            buffer.add(s_t.squeeze(0), action.squeeze(0),
-                       reward, log_prob.squeeze(0), value.squeeze(0),
-                       float(done or truncated))
+            buffer.add(
+                s_t.squeeze(0),
+                action.squeeze(0),
+                reward,
+                log_prob.squeeze(0),
+                value.squeeze(0),
+                float(done or truncated),
+            )
 
             # PGET: check truncation
             pget_trunc = pget.step(A_t, delta_h)
@@ -281,12 +277,7 @@ def train(cfg_path: str):
 
                 # PPO update
                 for _ in range(upd_epochs):
-                    for (
-                        st,
-                        at,
-                        old_lp,
-                        adv,
-                            ret) in buffer.get_batches(mini_bs):
+                    for st, at, old_lp, adv, ret in buffer.get_batches(mini_bs):
                         adv = (adv - adv.mean()) / (adv.std() + 1e-8)
 
                         mean_act, log_std = agent.actor(st)
@@ -298,10 +289,8 @@ def train(cfg_path: str):
 
                         # Clipped PPO objective (Eq. 44)
                         surr1 = ratio * adv
-                        surr2 = ratio.clamp(
-                            1 - clip_ratio, 1 + clip_ratio) * adv
-                        actor_loss = - \
-                            torch.min(surr1, surr2).mean() - ent_coef * entropy
+                        surr2 = ratio.clamp(1 - clip_ratio, 1 + clip_ratio) * adv
+                        actor_loss = -torch.min(surr1, surr2).mean() - ent_coef * entropy
 
                         actor_opt.zero_grad()
                         actor_loss.backward()
@@ -312,8 +301,7 @@ def train(cfg_path: str):
                         val_loss = val_coef * ((val_pred - ret) ** 2).mean()
                         critic_opt.zero_grad()
                         val_loss.backward()
-                        nn.utils.clip_grad_norm_(
-                            agent.critic.parameters(), max_grad)
+                        nn.utils.clip_grad_norm_(agent.critic.parameters(), max_grad)
                         critic_opt.step()
 
                         logger.record("ppo/actor_loss", actor_loss.item())
@@ -340,8 +328,7 @@ def train(cfg_path: str):
 
         if episode % cfg["logging"].get("log_every", 10) == 0:
             logger.dump(step=episode)
-            print(
-                f"  Ep {
+            print(f"  Ep {
                     episode:5d} | Rew={
                     avg_rew:8.1f} | SR={
                     sr_100:.1f}% | kappa={
@@ -350,16 +337,22 @@ def train(cfg_path: str):
         # Checkpoint
         save_every = cfg["checkpoint"].get("save_every", 100)
         if episode % save_every == 0:
-            ckpt = {"episode": episode, "model": agent.state_dict(),
-                    "actor_opt": actor_opt.state_dict(),
-                    "critic_opt": critic_opt.state_dict(),
-                    "lpc": lpc.state_dict(), "sr": sr_100}
+            ckpt = {
+                "episode": episode,
+                "model": agent.state_dict(),
+                "actor_opt": actor_opt.state_dict(),
+                "critic_opt": critic_opt.state_dict(),
+                "lpc": lpc.state_dict(),
+                "sr": sr_100,
+            }
             torch.save(ckpt, os.path.join(save_dir, f"policy_ep{episode}.pth"))
 
         if sr_100 > best_sr:
             best_sr = sr_100
-            torch.save({"episode": episode, "model": agent.state_dict(
-            ), "sr": sr_100}, os.path.join(save_dir, "best_policy.pth"))
+            torch.save(
+                {"episode": episode, "model": agent.state_dict(), "sr": sr_100},
+                os.path.join(save_dir, "best_policy.pth"),
+            )
             print(f"  ✓ Best policy saved (SR={best_sr:.1f}%)")
 
     env.close()
@@ -370,15 +363,14 @@ def train(cfg_path: str):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="configs/config_ppo.yaml")
-    parser.add_argument(
-        "--airsim_config",
-        default="configs/config_airsim.yaml")
+    parser.add_argument("--airsim_config", default="configs/config_airsim.yaml")
     args = parser.parse_args()
     # Inject airsim config path
     with open(args.config) as f:
         cfg_check = yaml.safe_load(f)
     cfg_check["airsim_config"] = args.airsim_config
     import tempfile
+
     with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as tmp:
         yaml.dump(cfg_check, tmp)
         tmp_path = tmp.name

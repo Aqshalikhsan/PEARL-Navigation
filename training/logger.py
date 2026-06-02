@@ -8,6 +8,7 @@ import numpy as np
 
 try:
     from torch.utils.tensorboard import SummaryWriter
+
     TB_AVAILABLE = True
 except ImportError:
     TB_AVAILABLE = False
@@ -17,11 +18,11 @@ class TrainLogger:
     """Unified logger for all PEARL-Nav training stages."""
 
     def __init__(self, log_dir: str, tag: str = ""):
-        self.log_dir  = log_dir
-        self.tag      = tag
-        self._buffer  = defaultdict(list)
-        self._step    = 0
-        self._t0      = time.time()
+        self.log_dir = log_dir
+        self.tag = tag
+        self._buffer = defaultdict(list)
+        self._step = 0
+        self._t0 = time.time()
 
         os.makedirs(log_dir, exist_ok=True)
         self.writer = SummaryWriter(log_dir) if TB_AVAILABLE else None

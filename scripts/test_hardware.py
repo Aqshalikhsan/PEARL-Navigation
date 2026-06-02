@@ -16,22 +16,24 @@ import argparse
 import os
 import sys
 import time
+
+import numpy as np
 import torch
 import yaml
-import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def check_video_stream(cfg: dict) -> bool:
     from deployment.video_stream import VideoStreamCapture
-    vs_cfg  = cfg.get("video_stream", {})
+
+    vs_cfg = cfg.get("video_stream", {})
     cam_cfg = cfg.get("camera", {})
     print("  [1] Video Stream...")
     stream = VideoStreamCapture(
-        source = vs_cfg.get("device", "/dev/video0"),
-        width  = cam_cfg.get("width",  640),
-        height = cam_cfg.get("height", 480),
+        source=vs_cfg.get("device", "/dev/video0"),
+        width=cam_cfg.get("width", 640),
+        height=cam_cfg.get("height", 480),
     )
     stream.start()
     time.sleep(1.0)
@@ -48,10 +50,11 @@ def check_serial(cfg: dict) -> bool:
     print("  [2] Serial / Flight Controller...")
     try:
         import serial
+
         s_cfg = cfg.get("serial", {})
-        port  = s_cfg.get("port", "/dev/ttyUSB0")
-        baud  = s_cfg.get("baudrate", 115200)
-        ser   = serial.Serial(port, baud, timeout=1.0)
+        port = s_cfg.get("port", "/dev/ttyUSB0")
+        baud = s_cfg.get("baudrate", 115200)
+        ser = serial.Serial(port, baud, timeout=1.0)
         time.sleep(1.0)
         ser.write(b"<1500,1500,1200,1500,1800>\n")
         ser.flush()
@@ -60,12 +63,13 @@ def check_serial(cfg: dict) -> bool:
         return True
     except Exception as e:
         print(f"     ✗ FAIL — {e} (mock mode will be used)")
-        return False   # non-fatal: mock mode
+        return False  # non-fatal: mock mode
 
 
 def check_mavlink(cfg: dict) -> bool:
     print("  [3] MAVLink Telemetry...")
     from deployment.mavlink_telemetry import MAVLinkTelemetry
+
     mav = MAVLinkTelemetry(cfg)
     mav.start()
     time.sleep(2.5)
@@ -73,7 +77,9 @@ def check_mavlink(cfg: dict) -> bool:
     mav.stop()
 
     bat_ok = telem.battery_v > cfg.get("safety", {}).get("battery_min_voltage", 14.0)
-    print(f"     Battery  : {telem.battery_v:.1f}V {'✓' if bat_ok else '✗ LOW'}")
+    print(f"     Battery  : {
+            telem.battery_v:.1f}V {
+            '✓' if bat_ok else '✗ LOW'}")
     print(f"     Roll     : {telem.roll_deg:.1f}°")
     print(f"     Armed    : {telem.armed}")
     if not bat_ok:
@@ -107,17 +113,19 @@ def check_inference(cfg: dict) -> bool:
         with open(ppo_cfg_path) as f:
             ppo_cfg = yaml.safe_load(f)
         cfg["policy"] = ppo_cfg.get("policy", {})
-        cfg["lpc"]    = ppo_cfg.get("lpc",    {})
+        cfg["lpc"] = ppo_cfg.get("lpc", {})
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     try:
-        agent  = load_agent(cfg, torch.device(device))
+        agent = load_agent(cfg, torch.device(device))
         engine = InferenceEngine(agent, cfg, device=device)
 
-        dummy_frame = np.random.randint(0, 255,
-                                        (cfg.get("camera", {}).get("height", 480),
-                                         cfg.get("camera", {}).get("width",  640), 3),
-                                        dtype=np.uint8)
+        dummy_frame = np.random.randint(
+            0,
+            255,
+            (cfg.get("camera", {}).get("height", 480), cfg.get("camera", {}).get("width", 640), 3),
+            dtype=np.uint8,
+        )
         # Warmup
         for _ in range(3):
             engine.step(dummy_frame)
@@ -130,12 +138,11 @@ def check_inference(cfg: dict) -> bool:
             latencies.append(r["inference_ms"])
 
         mean_ms = np.mean(latencies)
-        hz      = 1000.0 / mean_ms
-        target  = cfg.get("control", {}).get("inference_hz", 30)
-        ok      = hz >= target * 0.8   # within 80% of target
+        hz = 1000.0 / mean_ms
+        target = cfg.get("control", {}).get("inference_hz", 30)
+        ok = hz >= target * 0.8  # within 80% of target
 
-        print(f"     Mean: {mean_ms:.1f}ms | {hz:.1f}Hz "
-              f"(target={target}Hz) {'✓' if ok else '⚠ slow'}")
+        print(f"     Mean: {mean_ms:.1f}ms | {hz:.1f}Hz " f"(target={target}Hz) {'✓' if ok else '⚠ slow'}")
         return ok
     except Exception as e:
         print(f"     ✗ FAIL — {e}")
@@ -151,10 +158,10 @@ def run_checks(cfg_path: str):
     print("=" * 55)
 
     results = {}
-    results["video"]     = check_video_stream(cfg)
-    results["serial"]    = check_serial(cfg)         # non-fatal
-    results["mavlink"]   = check_mavlink(cfg)
-    results["model"]     = check_model(cfg)
+    results["video"] = check_video_stream(cfg)
+    results["serial"] = check_serial(cfg)  # non-fatal
+    results["mavlink"] = check_mavlink(cfg)
+    results["model"] = check_model(cfg)
     results["inference"] = check_inference(cfg)
 
     print("\n" + "-" * 55)

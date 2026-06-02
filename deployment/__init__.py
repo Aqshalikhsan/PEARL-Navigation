@@ -1,10 +1,13 @@
 """PEARL-Nav Deployment modules."""
-from .video_stream      import VideoStreamCapture
+
 from .flight_controller import FlightController
+from .inference_engine import InferenceEngine
 from .mavlink_telemetry import MAVLinkTelemetry
-from .inference_engine  import InferenceEngine
+from .video_stream import VideoStreamCapture
 
 __all__ = [
-    "VideoStreamCapture", "FlightController",
-    "MAVLinkTelemetry", "InferenceEngine",
+    "VideoStreamCapture",
+    "FlightController",
+    "MAVLinkTelemetry",
+    "InferenceEngine",
 ]

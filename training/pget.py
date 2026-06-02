@@ -15,18 +15,18 @@ class PGETMonitor:
 
     def __init__(self, cfg: dict):
         pget = cfg.get("pget", {})
-        self.enabled   = pget.get("enabled",              True)
-        self.tau_cut   = pget.get("truncation_threshold",  0.8)
-        self.beta_h    = pget.get("belief_drift_weight",   0.1)
-        self.K         = pget.get("consecutive_k",            5)
+        self.enabled = pget.get("enabled", True)
+        self.tau_cut = pget.get("truncation_threshold", 0.8)
+        self.beta_h = pget.get("belief_drift_weight", 0.1)
+        self.K = pget.get("consecutive_k", 5)
 
-        self._counter  = 0
-        self._truncated= False
+        self._counter = 0
+        self._truncated = False
 
     def reset(self):
         """Call at the start of every episode."""
-        self._counter  = 0
-        self._truncated= False
+        self._counter = 0
+        self._truncated = False
 
     def step(self, A_t: float, delta_h: float) -> bool:
         """
@@ -41,7 +41,7 @@ class PGETMonitor:
         if not self.enabled:
             return False
 
-        Psi_t = A_t + self.beta_h * float(delta_h)   # Eq. 87
+        Psi_t = A_t + self.beta_h * float(delta_h)  # Eq. 87
 
         if Psi_t > self.tau_cut:
             self._counter += 1

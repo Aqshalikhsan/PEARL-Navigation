@@ -21,20 +21,24 @@ class AliasingAwareAttention(nn.Module):
     Implements Eq. 17: A~_ij = Softmax(Q_i K_j^T/sqrt(d) - mu*(U_i + U_j))
     """
 
-    def __init__(self, embed_dim: int, num_heads: int,
-                 similarity_threshold: float = 0.85,
-                 uncertainty_influence: float = 0.3,
-                 dropout: float = 0.0):
+    def __init__(
+        self,
+        embed_dim: int,
+        num_heads: int,
+        similarity_threshold: float = 0.85,
+        uncertainty_influence: float = 0.3,
+        dropout: float = 0.0,
+    ):
         super().__init__()
         assert embed_dim % num_heads == 0
         self.num_heads = num_heads
-        self.head_dim  = embed_dim // num_heads
-        self.scale     = self.head_dim ** -0.5
-        self.tau       = similarity_threshold
-        self.mu        = uncertainty_influence
+        self.head_dim = embed_dim // num_heads
+        self.scale = self.head_dim**-0.5
+        self.tau = similarity_threshold
+        self.mu = uncertainty_influence
 
         self.to_qkv = nn.Linear(embed_dim, embed_dim * 3, bias=False)
-        self.proj   = nn.Linear(embed_dim, embed_dim)
+        self.proj = nn.Linear(embed_dim, embed_dim)
         self.dropout = nn.Dropout(dropout)
 
     def _compute_aliasing_intensity(self, x: torch.Tensor) -> torch.Tensor:
@@ -46,8 +50,8 @@ class AliasingAwareAttention(nn.Module):
             U: (B, N) aliasing intensity in [0,1]
         """
         # Cosine similarity matrix S_ij = (x_i · x_j) / (||x_i|| ||x_j||)
-        x_norm = F.normalize(x, dim=-1)                          # (B, N, D)
-        S = torch.bmm(x_norm, x_norm.transpose(1, 2))            # (B, N, N)
+        x_norm = F.normalize(x, dim=-1)  # (B, N, D)
+        S = torch.bmm(x_norm, x_norm.transpose(1, 2))  # (B, N, N)
 
         # Remove diagonal (self-similarity)
         N = x.size(1)
@@ -72,25 +76,23 @@ class AliasingAwareAttention(nn.Module):
         U = self._compute_aliasing_intensity(x)  # (B, N)
 
         # Standard QKV projection
-        qkv = self.to_qkv(x).chunk(3, dim=-1)   # 3 x (B, N, D)
-        q, k, v = map(
-            lambda t: rearrange(t, 'b n (h d) -> b h n d', h=self.num_heads), qkv
-        )
+        qkv = self.to_qkv(x).chunk(3, dim=-1)  # 3 x (B, N, D)
+        q, k, v = map(lambda t: rearrange(t, "b n (h d) -> b h n d", h=self.num_heads), qkv)
 
         # Raw attention scores
-        attn = torch.einsum('bhid,bhjd->bhij', q, k) * self.scale  # (B,H,N,N)
+        attn = torch.einsum("bhid,bhjd->bhij", q, k) * self.scale  # (B,H,N,N)
 
         # Aliasing penalty: subtract mu*(U_i + U_j) for each head
-        U_exp = U.unsqueeze(1).unsqueeze(-1)   # (B, 1, N, 1)
-        U_exp_T = U.unsqueeze(1).unsqueeze(-2) # (B, 1, 1, N)
+        U_exp = U.unsqueeze(1).unsqueeze(-1)  # (B, 1, N, 1)
+        U_exp_T = U.unsqueeze(1).unsqueeze(-2)  # (B, 1, 1, N)
         attn = attn - self.mu * (U_exp + U_exp_T)
 
         attn = F.softmax(attn, dim=-1)
         attn = self.dropout(attn)
 
         # Weighted sum
-        out = torch.einsum('bhij,bhjd->bhid', attn, v)
-        out = rearrange(out, 'b h n d -> b n (h d)')
+        out = torch.einsum("bhij,bhjd->bhid", attn, v)
+        out = rearrange(out, "b h n d -> b n (h d)")
         out = self.proj(out)
 
         return out, U
@@ -100,15 +102,18 @@ class AliasingAwareAttention(nn.Module):
 class TransformerBlock(nn.Module):
     """Standard transformer block with aliasing-aware attention."""
 
-    def __init__(self, embed_dim: int, num_heads: int, mlp_ratio: float = 4.0,
-                 similarity_threshold: float = 0.85,
-                 uncertainty_influence: float = 0.3,
-                 dropout: float = 0.1):
+    def __init__(
+        self,
+        embed_dim: int,
+        num_heads: int,
+        mlp_ratio: float = 4.0,
+        similarity_threshold: float = 0.85,
+        uncertainty_influence: float = 0.3,
+        dropout: float = 0.1,
+    ):
         super().__init__()
         self.norm1 = nn.LayerNorm(embed_dim)
-        self.attn  = AliasingAwareAttention(
-            embed_dim, num_heads, similarity_threshold, uncertainty_influence, dropout
-        )
+        self.attn = AliasingAwareAttention(embed_dim, num_heads, similarity_threshold, uncertainty_influence, dropout)
         self.norm2 = nn.LayerNorm(embed_dim)
         mlp_dim = int(embed_dim * mlp_ratio)
         self.mlp = nn.Sequential(
@@ -133,25 +138,33 @@ class SingleScaleHAAUQ(nn.Module):
     Converts spatial feature map → token sequence → transformer → embedding.
     """
 
-    def __init__(self, embed_dim: int, num_heads: int, num_layers: int,
-                 mlp_ratio: float = 4.0, similarity_threshold: float = 0.85,
-                 uncertainty_influence: float = 0.3, dropout: float = 0.1):
+    def __init__(
+        self,
+        embed_dim: int,
+        num_heads: int,
+        num_layers: int,
+        mlp_ratio: float = 4.0,
+        similarity_threshold: float = 0.85,
+        uncertainty_influence: float = 0.3,
+        dropout: float = 0.1,
+    ):
         super().__init__()
         self.embed_dim = embed_dim
 
         # Positional encoding (learned)
         # Max spatial size after CNN = 14x14 for 224x224 input at 1/16
         self.max_tokens = 14 * 14
-        self.pos_embed  = nn.Parameter(torch.zeros(1, self.max_tokens + 1, embed_dim))
-        self.cls_token  = nn.Parameter(torch.zeros(1, 1, embed_dim))
+        self.pos_embed = nn.Parameter(torch.zeros(1, self.max_tokens + 1, embed_dim))
+        self.cls_token = nn.Parameter(torch.zeros(1, 1, embed_dim))
         nn.init.trunc_normal_(self.pos_embed, std=0.02)
         nn.init.trunc_normal_(self.cls_token, std=0.02)
 
-        self.blocks = nn.ModuleList([
-            TransformerBlock(embed_dim, num_heads, mlp_ratio,
-                             similarity_threshold, uncertainty_influence, dropout)
-            for _ in range(num_layers)
-        ])
+        self.blocks = nn.ModuleList(
+            [
+                TransformerBlock(embed_dim, num_heads, mlp_ratio, similarity_threshold, uncertainty_influence, dropout)
+                for _ in range(num_layers)
+            ]
+        )
         self.norm = nn.LayerNorm(embed_dim)
 
     def forward(self, feat: torch.Tensor):
@@ -166,18 +179,18 @@ class SingleScaleHAAUQ(nn.Module):
         N = H * W
 
         # Flatten spatial dims → token sequence
-        x = rearrange(feat, 'b d h w -> b (h w) d')  # (B, N, D)
+        x = rearrange(feat, "b d h w -> b (h w) d")  # (B, N, D)
 
         # Prepend CLS token
-        cls = repeat(self.cls_token, '1 1 d -> b 1 d', b=B)
-        x   = torch.cat([cls, x], dim=1)              # (B, N+1, D)
+        cls = repeat(self.cls_token, "1 1 d -> b 1 d", b=B)
+        x = torch.cat([cls, x], dim=1)  # (B, N+1, D)
 
         # Add positional encoding (interpolate if needed)
         if N + 1 <= self.pos_embed.size(1):
-            x = x + self.pos_embed[:, :N + 1, :]
+            x = x + self.pos_embed[:, : N + 1, :]
         else:
             pe = F.interpolate(
-                self.pos_embed.transpose(1, 2), size=N + 1, mode='linear', align_corners=False
+                self.pos_embed.transpose(1, 2), size=N + 1, mode="linear", align_corners=False
             ).transpose(1, 2)
             x = x + pe
 
@@ -187,7 +200,7 @@ class SingleScaleHAAUQ(nn.Module):
             x, U_last = block(x)
 
         x = self.norm(x)
-        Z = x[:, 0]   # CLS token as scale embedding
+        Z = x[:, 0]  # CLS token as scale embedding
 
         # U_last corresponds to non-CLS tokens
         U_tokens = U_last[:, 1:]  # (B, N)
@@ -207,28 +220,32 @@ class HAAUQ(nn.Module):
       - Classification head for perception training
     """
 
-    def __init__(self,
-                 embed_dim: int = 256,
-                 num_heads: int = 8,
-                 num_layers: int = 4,
-                 num_scales: int = 3,
-                 mlp_ratio: float = 4.0,
-                 similarity_threshold: float = 0.85,
-                 uncertainty_influence: float = 0.3,
-                 uncertainty_head_hidden: int = 128,
-                 num_classes: int = 2,
-                 dropout: float = 0.1):
+    def __init__(
+        self,
+        embed_dim: int = 256,
+        num_heads: int = 8,
+        num_layers: int = 4,
+        num_scales: int = 3,
+        mlp_ratio: float = 4.0,
+        similarity_threshold: float = 0.85,
+        uncertainty_influence: float = 0.3,
+        uncertainty_head_hidden: int = 128,
+        num_classes: int = 2,
+        dropout: float = 0.1,
+    ):
         super().__init__()
         self.num_scales = num_scales
-        self.embed_dim  = embed_dim
+        self.embed_dim = embed_dim
 
         # One transformer stack per scale
-        self.scale_transformers = nn.ModuleList([
-            SingleScaleHAAUQ(embed_dim, num_heads, num_layers,
-                             mlp_ratio, similarity_threshold,
-                             uncertainty_influence, dropout)
-            for _ in range(num_scales)
-        ])
+        self.scale_transformers = nn.ModuleList(
+            [
+                SingleScaleHAAUQ(
+                    embed_dim, num_heads, num_layers, mlp_ratio, similarity_threshold, uncertainty_influence, dropout
+                )
+                for _ in range(num_scales)
+            ]
+        )
 
         # Learned scale fusion weights alpha_l (Eq. 20-21)
         self.scale_weights = nn.Parameter(torch.ones(num_scales) / num_scales)
@@ -254,26 +271,24 @@ class HAAUQ(nn.Module):
         """
         alpha = F.softmax(self.scale_weights, dim=0)  # ensure sum=1
 
-        Z_fused   = None
+        Z_fused = None
         U_avg_list = []
 
-        for l, (transformer, feat) in enumerate(
-            zip(self.scale_transformers, features[:self.num_scales])
-        ):
-            Z_l, U_l = transformer(feat)             # (B,D), (B,N_l)
+        for layer_idx, (transformer, feat) in enumerate(zip(self.scale_transformers, features[: self.num_scales])):
+            Z_l, U_l = transformer(feat)  # (B,D), (B,N_l)
             U_avg_list.append(U_l.mean(dim=-1, keepdim=True))  # (B,1)
 
             if Z_fused is None:
-                Z_fused = alpha[l] * Z_l
+                Z_fused = alpha[layer_idx] * Z_l
             else:
-                Z_fused = Z_fused + alpha[l] * Z_l
+                Z_fused = Z_fused + alpha[layer_idx] * Z_l
 
         # Global aliasing measure (average across scales)
         U_global = torch.cat(U_avg_list, dim=-1).mean(dim=-1, keepdim=True)  # (B,1)
         # Expand to embed_dim for uncertainty head input
-        U_input  = U_global.expand(-1, self.embed_dim)                       # (B,D)
+        U_input = U_global.expand(-1, self.embed_dim)  # (B,D)
 
-        sigma_t = self.uncertainty_head(U_input)   # (B, D)
-        logits  = self.classifier(Z_fused)         # (B, C)
+        sigma_t = self.uncertainty_head(U_input)  # (B, D)
+        logits = self.classifier(Z_fused)  # (B, C)
 
         return Z_fused, sigma_t, logits
