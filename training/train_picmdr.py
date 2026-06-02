@@ -2,7 +2,6 @@ import argparse
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -12,20 +11,12 @@ import yaml
 import cv2
 from glob import glob
 from tqdm import tqdm
-
 from perception.picmdr import PICMDR
 from perception.depth_nets.midas_wrapper import MiDaSWrapper
 from training.logger import TrainLogger
 
-
-# ─────────────────────────────────────────────────────────────────────────────
 class DepthPairDataset(Dataset):
-    """
-    Dataset of (rgb_t, rgb_t+1, action, depth_gt) tuples
-    collected from AirSim via scripts/collect_data.py
-    """
-
-    def __init__(self, root: str, img_h: int = 480, img_w: int = 640):
+      def __init__(self, root: str, img_h: int = 480, img_w: int = 640):
         self.img_h = img_h
         self.img_w = img_w
         # Expected structure: root/rgb_t/, root/rgb_t1/, root/depth_gt/, root/actions.npy
@@ -58,7 +49,7 @@ class DepthPairDataset(Dataset):
         return len(self.rgb_t_files)
 
     def __getitem__(self, idx):
-        img_t  = self._load_img(self.rgb_t_files[idx])
+        img_t = self._load_img(self.rgb_t_files[idx])
         img_t1 = self._load_img(self.rgb_t1_files[idx])
         depth_gt = torch.from_numpy(
             np.load(self.depth_files[idx]).astype(np.float32)
@@ -66,28 +57,20 @@ class DepthPairDataset(Dataset):
         action = torch.from_numpy(self.actions[idx].astype(np.float32))  # (2,)
         return img_t, img_t1, action, depth_gt
 
-
-# ─────────────────────────────────────────────────────────────────────────────
 def depth_metrics(pred: torch.Tensor, gt: torch.Tensor):
     """Compute Abs Rel, RMSE, delta<1.25, scale consistency error."""
     mask = gt > 0.1
     p = pred[mask].clamp(1e-3)
     g = gt[mask]
-  
     abs_rel = ((p - g).abs() / g).mean().item()
     rmse    = ((p - g) ** 2).mean().sqrt().item()
-
     ratio   = torch.max(p / g, g / p)
     delta   = (ratio < 1.25).float().mean().item()
-
-    # Scale consistency: median scaling
     scale   = torch.median(g / p)
     sc_err  = ((scale * p - g).abs() / g).mean().item()
 
     return {"abs_rel": abs_rel, "rmse": rmse, "delta_125": delta, "scale_err": sc_err}
 
-
-# ─────────────────────────────────────────────────────────────────────────────
 def build_depth_net(cfg: dict) -> nn.Module:
     backbone = cfg["model"]["depth_backbone"]
     pretrain = cfg["model"]["pretrained"]
@@ -99,15 +82,12 @@ def build_depth_net(cfg: dict) -> nn.Module:
         # Fallback lightweight CNN
         return DepthAnythingWrapper(pretrained=False)
 
-
 def train(cfg_path: str):
     with open(cfg_path) as f:
         cfg = yaml.safe_load(f)
-
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"[train_picmdr] Device: {device}")
 
-    # Dataset
     data_root = cfg["training"]["data_root"]
     bs = cfg["training"]["batch_size"]
     nw = cfg["training"]["num_workers"]
@@ -123,7 +103,6 @@ def train(cfg_path: str):
     train_loader = DataLoader(train_ds, bs, shuffle=True,  num_workers=nw, pin_memory=True)
     val_loader   = DataLoader(val_ds,   bs, shuffle=False, num_workers=nw, pin_memory=True)
 
-    # Build PI-CMDR
     depth_net = build_depth_net(cfg).to(device)
     m = cfg["model"]
     picmdr = PICMDR(
@@ -141,7 +120,6 @@ def train(cfg_path: str):
         depth_output_dim=64,
     ).to(device)
 
-    # Optimizer
     lr = cfg["training"]["learning_rate"]
     wd = cfg["training"]["weight_decay"]
     opt = optim.AdamW(picmdr.parameters(), lr=lr, weight_decay=wd)
@@ -175,12 +153,9 @@ def train(cfg_path: str):
                     img_t, img_t1, action
                 )
 
-                # Smoothness loss: penalize depth discontinuities
                 dx = (D_refined[:, :, :, 1:] - D_refined[:, :, :, :-1]).abs().mean()
                 dy = (D_refined[:, :, 1:, :] - D_refined[:, :, :-1, :]).abs().mean()
                 L_smooth = dx + dy
-
-                # Supervised depth loss (if GT available)
 
                 mask = depth_gt > 0.1
                 L_gt = (
@@ -203,7 +178,6 @@ def train(cfg_path: str):
 
         sched.step()
 
-        # Validation metrics
         picmdr.eval()
         all_m = {"abs_rel": [], "rmse": [], "delta_125": [], "scale_err": []}
         with torch.no_grad():
@@ -223,7 +197,6 @@ def train(cfg_path: str):
         logger.record("train/loss_epoch", float(np.mean(ep_loss)))
         logger.dump(step=epoch)
 
-        # Checkpoint
         if epoch % cfg["checkpoint"]["save_every"] == 0:
             torch.save({"epoch": epoch, "model": picmdr.state_dict(),
                         "metrics": means},
