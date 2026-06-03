@@ -10,6 +10,10 @@
 
 </div>
 
+<p align="center">
+  <img src="assets/real-drone.gif" width="800">
+</p>
+
 ---
 
 ## Quick Start
