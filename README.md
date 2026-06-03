@@ -1,6 +1,11 @@
-# Plantation Simulation & Random NPC in Unreal Engine
+<h1 align="center">
+Plantation Simulation & Random NPC in Unreal Engine
+</h1>
 
-Documentation for setting up the **Weather System** and **Random NPC-AI** in an Unreal Engine project.
+<p align="center">
+A comprehensive Unreal Engine simulation environment featuring
+Weather System, Random NPC-AI, Dynamic Objects, and Environmental Interactions.
+</p>
 
 https://github.com/user-attachments/assets/a084fd9c-dd9a-478c-af00-aa26fa7d4977
 
