@@ -8,7 +8,7 @@ Weather System, Random NPC-AI, Dynamic Objects, and Environmental Interactions.
 </p>
 
 <p align="center">
-  <img src="assets/demo.gif" width="800">
+  <img src="assets/demogif.gif" width="800">
 </p>
 
 ---
