@@ -1,8 +1,14 @@
-# PEARL-Nav
-**Perception-Enhanced and Uncertainty-Aware Reinforcement Learning for Navigation**
+<div align="center">
 
-> Aqshal Nur Ikhsan, Ronny Mardiyanto, Kai-Yi Wong, Mokhamad Nur Cahyadi  
-> IEEE Sensors Journal, 2026
+# PEARL-Nav
+
+### Perception-Enhanced and Uncertainty-Aware Reinforcement Learning for Navigation
+
+**Aqshal Nur Ikhsan**, **Ronny Mardiyanto**, **Kai-Yi Wong**, **Mokhamad Nur Cahyadi**
+
+*IEEE Sensors Journal, 2026*
+
+</div>
 
 ---
 
