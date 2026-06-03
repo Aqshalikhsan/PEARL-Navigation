@@ -2,12 +2,6 @@
 
 Documentation for setting up the **Weather System** and **Random NPC-AI** in an Unreal Engine project.
 
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/e4305369-2a31-4d90-bfc6-293fe6e9b124" width="900">
-</p>
-
-### Video Demo
-
 https://github.com/user-attachments/assets/a084fd9c-dd9a-478c-af00-aa26fa7d4977
 
 ---
