@@ -2,6 +2,13 @@
 
 # PEARL-Nav
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.10+-blue?logo=python">
+  <img src="https://img.shields.io/badge/PyTorch-2.x-red?logo=pytorch">
+  <img src="https://img.shields.io/badge/AirSim-Simulator-green">
+  <img src="https://img.shields.io/badge/Unreal%20Engine-4.27-black?logo=unrealengine">
+</p>
+
 ### Perception-Enhanced and Uncertainty-Aware Reinforcement Learning for Navigation
 
 **Aqshal Nur Ikhsan**, **Ronny Mardiyanto**, **Kai-Yi Wong**, **Mokhamad Nur Cahyadi**
