@@ -1,6 +1,7 @@
 <div align="center">
+  
+<img width="2550" height="358" alt="Untitled-2-01" src="https://github.com/user-attachments/assets/d1721bd6-fc40-49c8-bb43-e6d9a3839ac5" />
 
-# PEARL-Nav
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10+-blue?logo=python">
