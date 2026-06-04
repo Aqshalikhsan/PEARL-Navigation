@@ -51,7 +51,6 @@ Textures are created in **Substance Designer** using a **stylized** art style. T
 - Palm Trunk Texture
 
 <img width="763" height="770" alt="image" src="https://github.com/user-attachments/assets/e9895758-e00e-4034-bbbc-ea3411f88b10" />
-<img width="763" height="770" alt="image" src="https://github.com/user-attachments/assets/e2dcdfab-9e39-42ca-beff-6a4663ed0cf2" />
 
 - Palm Fruit Texture
 
