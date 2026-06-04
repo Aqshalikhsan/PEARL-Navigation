@@ -1,5 +1,5 @@
 <h1 align="center">
-Plantation Simulation & Random NPC in Unreal Engine
+Plantation Simulation (Dynamic) & Random NPC in Unreal Engine
 </h1>
 
 <p align="center">
