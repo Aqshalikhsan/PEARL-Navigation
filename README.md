@@ -1,6 +1,10 @@
+<div align="center">
+
 # Oil Palm Plantation (Static) — Production Pipeline
 
 This document describes the full production pipeline for building the oil palm plantation simulation environment (`env_sawit_test`), from 3D asset creation in Blender to final deployment in Unreal Engine 4.27.
+
+</div>
 
 ---
 
@@ -154,7 +158,9 @@ Painting defines which areas use Texture 1 and which use Texture 2:
 ## 6. Oil Palm Tree Array System
 
 The palm tree array system uses **Unreal Engine Blueprints** as its pipeline.
+
 <img width="406" height="301" alt="image" src="https://github.com/user-attachments/assets/7a60bffb-908c-4d20-8643-62cb35d0f60d" />
+
 <img width="734" height="706" alt="image" src="https://github.com/user-attachments/assets/fb6ec747-8e35-4a1e-86fa-c19e0b43323d" />
 
 
@@ -179,6 +185,7 @@ The palm tree array system uses **Unreal Engine Blueprints** as its pipeline.
 ### Output
 
 The array system procedurally distributes oil palm trees across the terrain based on the configured parameters.
+
 <img width="940" height="486" alt="image" src="https://github.com/user-attachments/assets/9cb173cc-6865-4c6e-a524-7394d4e40369" />
 
 ---
