@@ -1,11 +1,11 @@
-# 🌴 Sawit Drone Sim — AirSim × UE4.27
+# Sawit Drone Sim — AirSim × UE4.27
 
 Drone navigation simulation for oil palm plantation environments using AirSim + Unreal Engine 4.27.
 This repository contains the **AirSim configuration, control scripts, and documentation** used alongside the UE4.27 environments in branches `env1.0` / `env2.0`.
 
 ---
 
-## 🌿 Branch Structure
+## Branch Structure
 
 ```
 main      → AirSim config, Python scripts, documentation
@@ -18,7 +18,7 @@ env2.0    → UE4.27 project: env_sawit_test (DYNAMIC objects)
 
 ---
 
-## ⚡ Quick Start
+## Quick Start
 
 Follow these steps in order:
 
@@ -75,7 +75,7 @@ python scripts/control/lockhead.py
 
 ---
 
-## 📁 Main Branch Structure
+## Main Branch Structure
 
 ```
 sawit-drone-sim/  (branch: main)
@@ -97,7 +97,7 @@ sawit-drone-sim/  (branch: main)
 
 ---
 
-## 🚁 Vehicle
+## Vehicle
 
 Drone name: **`Drone_Riset_Aksal`**
 Type: SimpleFlight | View: SpringArmChase
@@ -105,7 +105,7 @@ Sensors: 4× Distance sensors (front, rear, left, right)
 
 ---
 
-## 🎮 Controls (`lockhead.py`)
+## Controls (`lockhead.py`)
 
 | Key | Action |
 |-----|--------|
@@ -120,7 +120,7 @@ Full reference → [docs/CONTROLS.md](docs/CONTROLS.md)
 
 ---
 
-## 📋 Requirements
+## Requirements
 
 | | Version |
 |-|---------|
