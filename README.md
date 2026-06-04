@@ -25,8 +25,8 @@ Follow these steps in order:
 ### Step 1 — Clone repo + checkout environment
 
 ```bash
-git clone https://github.com/<username>/sawit-drone-sim.git
-cd sawit-drone-sim
+git clone https://github.com/<username>/Autonomous-Drone.git
+cd Autonomous-Drone
 
 # Choose one environment:
 git checkout env1.0   # static objects (lighter, recommended for development)
@@ -78,7 +78,7 @@ python scripts/control/lockhead.py
 ## Main Branch Structure
 
 ```
-sawit-drone-sim/  (branch: main)
+Autonomous-Drone/  (branch: main)
 ├── config/
 │   └── settings.json              # AirSim config (vehicle, sensors, viewmode)
 ├── scripts/
