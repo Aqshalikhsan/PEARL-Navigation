@@ -7,7 +7,8 @@
   <img src="https://img.shields.io/badge/PyTorch-2.x-red?logo=pytorch">
   <img src="https://img.shields.io/badge/AirSim-Simulator-green">
   <img src="https://img.shields.io/badge/Unreal%20Engine-4.27-black?logo=unrealengine">
-  <img src="https://img.shields.io/badge/Reinforcement%20Learning-PPO-red">
+  <img src="https://img.shields.io/badge/status-active-brightgreen">
+  <img src="https://img.shields.io/badge/GitHub-181717?logo=github&logoColor=white">
 </p>
 
 ### Perception-Enhanced and Uncertainty-Aware Reinforcement Learning for Navigation
