@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.env
+venv/
+.venv/
+
+# AirSim output
+AirSimRecording/
+AirSimLog.txt
+*.log
+
+# Unreal Engine build artifacts
+# (berlaku di branch env1.0 / env2.0)
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+*.VC.db
+*.opensdf
+*.sdf
+*.sln
+*.suo
+.vs/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

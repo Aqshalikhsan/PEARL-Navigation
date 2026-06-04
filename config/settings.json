@@ -1,0 +1,17 @@
+{
+  "SettingsVersion": 1.2,
+  "SimMode": "Multirotor",
+  "ViewMode": "SpringArmChase",
+  "Vehicles": {
+    "Drone_Riset_Aksal": {
+      "VehicleType": "SimpleFlight",
+      "AutoCreate": true,
+      "Sensors": {
+        "Distance1": { "SensorType": 1, "Enabled": true, "X": 0.3, "Y": 0, "Z": 0, "Yaw": 0, "Pitch": 0, "Roll": 0 },
+        "Distance2": { "SensorType": 1, "Enabled": true, "X": -0.3, "Y": 0, "Z": 0, "Yaw": 180, "Pitch": 0, "Roll": 0 },
+        "Distance3": { "SensorType": 1, "Enabled": true, "X": 0, "Y": -0.3, "Z": 0, "Yaw": -90, "Pitch": 0, "Roll": 0 },
+        "Distance4": { "SensorType": 1, "Enabled": true, "X": 0, "Y": 0.3, "Z": 0, "Yaw": 90, "Pitch": 0, "Roll": 0 }
+      }
+    }
+  }
+}
