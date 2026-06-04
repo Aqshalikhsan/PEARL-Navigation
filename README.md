@@ -7,7 +7,6 @@
   <img src="https://img.shields.io/badge/PyTorch-2.x-red?logo=pytorch">
   <img src="https://img.shields.io/badge/AirSim-Simulator-green">
   <img src="https://img.shields.io/badge/Unreal%20Engine-4.27-black?logo=unrealengine">
-  <img src="https://img.shields.io/badge/Computer%20Vision-Enabled-orange">
   <img src="https://img.shields.io/badge/Reinforcement%20Learning-PPO-red">
 </p>
 
