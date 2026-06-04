@@ -1,18 +1,19 @@
 <div align="center">
-  
-<img width="2136" height="772" alt="Untitled-1-01" src="https://github.com/user-attachments/assets/c106a104-8808-45fc-a2bf-46bd0420de39" />
 
+<img width="2029" height="775" alt="adobe1" src="https://github.com/user-attachments/assets/dbbdb791-4fd6-4223-93c4-3bb660c293ca" />
 
+<br/>
 
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3.10+-blue?logo=python">
-  <img src="https://img.shields.io/badge/PyTorch-2.x-red?logo=pytorch">
-  <img src="https://img.shields.io/badge/AirSim-Simulator-green">
-  <img src="https://img.shields.io/badge/Unreal%20Engine-4.27-black?logo=unrealengine">
-  <img src="https://img.shields.io/badge/status-active-brightgreen">
-  <img src="https://img.shields.io/badge/GitHub-181717?logo=github&logoColor=white">
+<p>
+  <img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white" />
+  <img src="https://img.shields.io/badge/PyTorch-2.x-EE4C2C?style=flat-square&logo=pytorch&logoColor=white" />
+  <img src="https://img.shields.io/badge/AirSim-Simulator-2E8B57?style=flat-square" />
+  <img src="https://img.shields.io/badge/Unreal%20Engine-4.27-313131?style=flat-square&logo=unrealengine&logoColor=white" />
+  <img src="https://img.shields.io/badge/status-active-brightgreen?style=flat-square" />
+  <img src="https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white" />
 </p>
+
+</div>
 
 ### Perception-Enhanced and Uncertainty-Aware Reinforcement Learning for Navigation
 
