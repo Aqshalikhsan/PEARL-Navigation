@@ -13,7 +13,7 @@
 
 ### Perception-Enhanced and Uncertainty-Aware Reinforcement Learning for Navigation
 
-**Aqshal Nur Ikhsan**, **Ronny Mardiyanto**, **Kai-Yi Wong**, **Mokhamad Nur Cahyadi**
+**[Aqshal Nur Ikhsan](https://scholar.google.com/citations?user=kZksRg4AAAAJ&hl=id)**, **[Ronny Mardiyanto](https://scholar.google.com/citations?user=Mv4b4TUAAAAJ&hl=id)**, **[Kai-Yi Wong](https://scholar.google.com/citations?user=D1CUvlcAAAAJ&hl=zh-TW)**, [Mokhamad Nur Cahyadi](https://scholar.google.co.id/citations?user=FFHVqk4H-20C&hl=id)
 
 *IEEE Sensors Journal, 2026*
 
