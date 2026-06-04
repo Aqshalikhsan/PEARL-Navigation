@@ -1,11 +1,13 @@
-# Sawit Drone Sim — AirSim × UE4.27
+<h1 align="center">
+Sawit Drone Sim — AirSim × UE4.27
+</h1>
 
+<p align="center">
 Drone navigation simulation for oil palm plantation environments using AirSim + Unreal Engine 4.27.
 This repository contains the **AirSim configuration, control scripts, and documentation** used alongside the UE4.27 environments in branches `env1.0` / `env2.0`.
+</p>
 
 ---
-
-
 
 https://github.com/user-attachments/assets/17270e46-e170-44e7-975f-98eea9190493
 
