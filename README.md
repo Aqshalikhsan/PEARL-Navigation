@@ -1,4 +1,4 @@
-# Oil Palm Plantation ENV (Static) — Production Pipeline
+# Oil Palm Plantation (Static) — Production Pipeline
 
 This document describes the full production pipeline for building the oil palm plantation simulation environment (`env_sawit_test`), from 3D asset creation in Blender to final deployment in Unreal Engine 4.27.
 
@@ -138,6 +138,7 @@ After the terrain shape is finalized, apply a material to the terrain:
 <img width="901" height="756" alt="image" src="https://github.com/user-attachments/assets/8c9fc675-ff6f-4def-b614-1d306d0e93fe" />
 
 ### 5.3 Terrain Painting
+<img width="749" height="133" alt="image" src="https://github.com/user-attachments/assets/d2477b5d-62c6-4b88-8b98-7b87d38cf91d" />
 
 Painting defines which areas use Texture 1 and which use Texture 2:
 
@@ -146,11 +147,16 @@ Painting defines which areas use Texture 1 and which use Texture 2:
 3. Texture layers appear in the left panel
 4. Paint areas as needed to distribute texture variation across the terrain
 
+<img width="940" height="644" alt="image" src="https://github.com/user-attachments/assets/9649d625-c3ed-4731-aae8-e21e0d8118c5" />
+
 ---
 
 ## 6. Oil Palm Tree Array System
 
 The palm tree array system uses **Unreal Engine Blueprints** as its pipeline.
+<img width="406" height="301" alt="image" src="https://github.com/user-attachments/assets/7a60bffb-908c-4d20-8643-62cb35d0f60d" />
+<img width="734" height="706" alt="image" src="https://github.com/user-attachments/assets/fb6ec747-8e35-4a1e-86fa-c19e0b43323d" />
+
 
 ### Files to prepare:
 
@@ -168,9 +174,12 @@ The palm tree array system uses **Unreal Engine Blueprints** as its pipeline.
 4. **Attach to palm tree object** — connect the Blueprint to the oil palm mesh
 5. **Adjust parameters** as needed (spacing, density, rotation, scale, etc.)
 
+<img width="940" height="554" alt="image" src="https://github.com/user-attachments/assets/66cdbba4-1fa8-4861-b282-52d50798e46a" />
+
 ### Output
 
 The array system procedurally distributes oil palm trees across the terrain based on the configured parameters.
+<img width="940" height="486" alt="image" src="https://github.com/user-attachments/assets/9cb173cc-6865-4c6e-a524-7394d4e40369" />
 
 ---
 
