@@ -1,6 +1,8 @@
 <div align="center">
 
-<img width="800" alt="adobe1" src="https://github.com/user-attachments/assets/dbbdb791-4fd6-4223-93c4-3bb660c293ca" />
+<img width="495" alt="image-removebg-preview (4)" src="https://github.com/user-attachments/assets/2408d1b0-9e0d-45d6-8fd9-3b893de0706e" />
+
+
 
 <br/>
 
@@ -15,7 +17,11 @@
 
 </div>
 
-### Perception-Enhanced and Uncertainty-Aware Reinforcement Learning for Navigation
+<div align="center">
+
+  ### PEARL: Perception-Enhanced and Uncertainty-Aware Reinforcement Learning for Navigation
+
+</div>
 
 **[Aqshal Nur Ikhsan](https://scholar.google.com/citations?user=kZksRg4AAAAJ&hl=id)**, **[Ronny Mardiyanto](https://scholar.google.com/citations?user=Mv4b4TUAAAAJ&hl=id)**, **[Kai-Yi Wong](https://scholar.google.com/citations?user=D1CUvlcAAAAJ&hl=zh-TW)**, [Mokhamad Nur Cahyadi](https://scholar.google.co.id/citations?user=FFHVqk4H-20C&hl=id)
 
