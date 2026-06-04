@@ -1,6 +1,6 @@
 <div align="center">
 
-<img width="495" alt="image-removebg-preview (4)" src="https://github.com/user-attachments/assets/2408d1b0-9e0d-45d6-8fd9-3b893de0706e" />
+<img width="8000" height="4500" alt="assets" src="https://github.com/user-attachments/assets/0f016ca0-da58-4869-b386-8ce9e652dfe5" />
 
 
 
