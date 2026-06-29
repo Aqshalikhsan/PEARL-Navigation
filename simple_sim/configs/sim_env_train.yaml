@@ -1,0 +1,24 @@
+# SimpleNavEnv settings for PPO training (loaded as cfg["configs"]).
+# A short, clear corridor so the policy can actually learn to drive to the goal.
+camera:
+  name: "front_center"
+  width: 64
+  height: 48
+  fov_degrees: 90
+  focal_length: 32.0
+  cx: 32.0
+  cy: 24.0
+
+drone:
+  max_forward_speed: 2.5
+  max_yaw_rate: 120.0
+  hover_altitude: -2.5
+
+environment:
+  area_size: 50.0
+  wind_speed_max: 5.0
+  mission_type: "basic_pollination"   # clear central corridor
+  spawn_positions:
+    basic_pollination:
+      start: [0.0, -6.0, -2.5]
+      goal: [0.0, 6.0, -2.5]

@@ -270,9 +270,12 @@ class HAAUQ(nn.Module):
         # Learned scale fusion weights alpha_l (Eq. 20-21)
         self.scale_weights = nn.Parameter(torch.ones(num_scales) / num_scales)
 
-        # Uncertainty head: sigma_t = MLP(U)  (Eq. 22)
+        # Uncertainty head: sigma_t = MLP(U)  (Eq. 22).
+        # Input is the per-scale aliasing-intensity vector U (one entry per
+        # scale), so sigma_t preserves the hierarchical aliasing structure
+        # rather than being driven by a single collapsed scalar.
         self.uncertainty_head = nn.Sequential(
-            nn.Linear(embed_dim, uncertainty_head_hidden),
+            nn.Linear(num_scales, uncertainty_head_hidden),
             nn.GELU(),
             nn.Linear(uncertainty_head_hidden, embed_dim),
         )
@@ -292,25 +295,26 @@ class HAAUQ(nn.Module):
         alpha = F.softmax(self.scale_weights, dim=0)  # ensure sum=1
 
         Z_fused = None
-        U_avg_list = []
+        U_scale_list = []
 
         for l, (transformer, feat) in enumerate(
             zip(self.scale_transformers, features[: self.num_scales])
         ):
             Z_l, U_l = transformer(feat)  # (B,D), (B,N_l)
-            U_avg_list.append(U_l.mean(dim=-1, keepdim=True))  # (B,1)
+            U_scale_list.append(U_l.mean(dim=-1, keepdim=True))  # (B,1) per scale
 
             if Z_fused is None:
                 Z_fused = alpha[l] * Z_l
             else:
                 Z_fused = Z_fused + alpha[l] * Z_l
 
-        # Global aliasing measure (average across scales)
-        U_global = torch.cat(U_avg_list, dim=-1).mean(dim=-1, keepdim=True)  # (B,1)
-        # Expand to embed_dim for uncertainty head input
-        U_input = U_global.expand(-1, self.embed_dim)  # (B,D)
+        # Per-scale aliasing intensities form the uncertainty input U (Eq. 22).
+        U_feat = torch.cat(U_scale_list, dim=-1)  # (B, num_scales_used)
+        if U_feat.size(-1) < self.num_scales:
+            pad = U_feat.new_zeros(U_feat.size(0), self.num_scales - U_feat.size(-1))
+            U_feat = torch.cat([U_feat, pad], dim=-1)
 
-        sigma_t = self.uncertainty_head(U_input)  # (B, D)
+        sigma_t = self.uncertainty_head(U_feat)  # (B, D)
         logits = self.classifier(Z_fused)  # (B, C)
 
         return Z_fused, sigma_t, logits

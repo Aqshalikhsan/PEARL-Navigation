@@ -1,0 +1,17 @@
+# Sandbox-generated artifacts — do NOT commit (heavy / reproducible)
+data/
+results/**/*.pth
+results/logs/
+results/haauq/
+results/picmdr/
+results/ppo/
+# monitor eval exports (regenerate on demand via monitor.py)
+results/eval_*.json
+results/eval_*.csv
+# visualizer media (regenerate on demand via visualize.py)
+results/*.mp4
+results/nav_*.png
+
+# Keep the small committed summary + the assets/.gitkeep
+!results/.gitkeep
+!results/summary.json

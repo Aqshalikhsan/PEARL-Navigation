@@ -144,7 +144,11 @@ class AirSimEnv(gym.Env):
         # Send control to AirSim
         if self.client:
             yaw_rate_deg = math.degrees(omega_z)
-            self.client.moveByVelocityAsync(
+            # Body-frame forward velocity so v_x follows the drone heading.
+            # World-frame moveByVelocityAsync would always push along world +X
+            # regardless of yaw, which breaks heading-dependent navigation and
+            # is inconsistent with the body-frame motion model in PI-CMDR.
+            self.client.moveByVelocityBodyFrameAsync(
                 v_x,
                 0,
                 0,
@@ -259,10 +263,21 @@ class AirSimEnv(gym.Env):
 
     def _get_min_obstacle_dist(self) -> float:
         if self.client:
-            dist_info = self.client.getDistanceSensorData(
-                distance_sensor_name="Distance", vehicle_name=self.vehicle
-            )
-            return max(dist_info.distance, 0.1)
+            try:
+                dist_info = self.client.getDistanceSensorData(
+                    distance_sensor_name="Distance", vehicle_name=self.vehicle
+                )
+                return max(dist_info.distance, 0.1)
+            except Exception as e:
+                # Sensor not defined in settings.json — warn once and fall back
+                # to a safe clearance instead of crashing the rollout.
+                if not getattr(self, "_warned_distance_sensor", False):
+                    print(
+                        "[AirSimEnv] Distance sensor 'Distance' unavailable "
+                        f"({e}); using default clearance. Add it to settings.json."
+                    )
+                    self._warned_distance_sensor = True
+                return 5.0
         return 5.0  # mock: far from obstacles
 
     def _set_wind(self):

@@ -109,13 +109,17 @@ def depth_metrics(pred: torch.Tensor, gt: torch.Tensor):
 def build_depth_net(cfg: dict) -> nn.Module:
     backbone = cfg["model"]["depth_backbone"]
     pretrain = cfg["model"]["pretrained"]
+    H = cfg["model"].get("image_height", 480)
+    W = cfg["model"].get("image_width", 640)
     if backbone == "MiDaS":
-        return MiDaSWrapper(pretrained=pretrain)
+        net = MiDaSWrapper(pretrained=pretrain)
+        net.target_h, net.target_w = H, W
+        return net
     elif backbone in ("DepthAnything", "ZoeDepth"):
-        return DepthAnythingWrapper(pretrained=pretrain)
+        return DepthAnythingWrapper(pretrained=pretrain, target_h=H, target_w=W)
     else:
         # Fallback lightweight CNN
-        return DepthAnythingWrapper(pretrained=False)
+        return DepthAnythingWrapper(pretrained=False, target_h=H, target_w=W)
 
 
 def train(cfg_path: str):
@@ -173,6 +177,7 @@ def train(cfg_path: str):
 
     w_repr = cfg["training"].get("loss_reproj_weight", 1.0)
     w_smth = cfg["training"].get("loss_smoothness_weight", 0.1)
+    w_desc = cfg["training"].get("loss_descriptor_weight", 0.1)
 
     logger = TrainLogger(cfg["logging"]["log_dir"], tag="PI-CMDR")
     save_dir = cfg["checkpoint"]["save_dir"]
@@ -211,7 +216,16 @@ def train(cfg_path: str):
                     else torch.tensor(0.0, device=device)
                 )
 
-                loss = w_repr * L_reproj + w_smth * L_smooth + L_gt
+                # Descriptor scale loss: train the confidence-weighted depth
+                # descriptor head to predict mean scene depth from d_t. Supports
+                # scale consistency and keeps the descriptor head from staying
+                # untrained.
+                denom = mask.float().sum(dim=[1, 2, 3]).clamp(min=1.0)
+                gt_mean = (depth_gt * mask).sum(dim=[1, 2, 3]) / denom
+                pred_scale = picmdr.aux_scale_head(d_t).squeeze(-1)
+                L_desc = nn.functional.mse_loss(pred_scale, gt_mean)
+
+                loss = w_repr * L_reproj + w_smth * L_smooth + L_gt + w_desc * L_desc
                 loss.backward()
                 nn.utils.clip_grad_norm_(picmdr.parameters(), 1.0)
                 opt.step()
@@ -219,6 +233,7 @@ def train(cfg_path: str):
                 ep_loss.append(loss.item())
                 logger.record("train/loss", loss.item())
                 logger.record("train/L_reproj", L_reproj.item())
+                logger.record("train/L_desc", L_desc.item())
                 logger.record("train/C_bar", C_bar.mean().item())
                 logger.record("train/amb_ratio", amb_ratio.mean().item())
                 pbar.set_postfix(loss=f"{loss.item():.4f}")

@@ -37,8 +37,8 @@ class PEARLNavAgent(nn.Module):
 
         # ── Perception backbone ──────────────────────────────────────────
         self.cnn = CNNEncoder(
-            backbone="resnet50",
-            pretrained=True,
+            backbone=p_cfg.get("cnn_backbone", "resnet50"),
+            pretrained=p_cfg.get("cnn_pretrained", True),
             embed_dim=embed_dim,
             num_scales=3,
         )
@@ -138,6 +138,10 @@ class PEARLNavAgent(nn.Module):
         s_t, hidden, extras = self.encode(obs, obs_next, action_prev, hidden)
         action, log_prob, _ = self.actor.get_action(s_t, deterministic)
         value = self.critic(s_t)
+        # Expose the latent state so the rollout buffer can store the *same*
+        # s_t that produced this action/log_prob/value (avoids a costly and
+        # incorrect re-encode with an already-advanced LSTM hidden state).
+        extras["s_t"] = s_t
         return action, log_prob, value, hidden, extras
 
     def evaluate(

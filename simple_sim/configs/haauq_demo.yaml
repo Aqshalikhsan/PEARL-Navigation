@@ -1,0 +1,43 @@
+# Stage-1 HAA-UQ demo config (sandbox). Same model as the paper (ResNet-50 +
+# HAA-UQ, 8 heads, 4 layers, 3 scales); only smaller/faster + offline init.
+model:
+  cnn_backbone: "resnet50"
+  cnn_pretrained: false       # offline sandbox; architecture identical to paper
+  embed_dim: 256
+  num_heads: 8
+  num_layers: 4
+  mlp_ratio: 4.0
+  dropout: 0.1
+  num_scales: 3
+  num_classes: 2
+  similarity_threshold: 0.85
+  uncertainty_influence: 0.3
+  uncertainty_head_hidden: 128
+
+training:
+  data_root: "simple_sim/data/haauq/"
+  datasets: ["sim"]
+  image_size: [64, 64]
+  batch_size: 8
+  num_epochs: 5
+  learning_rate: 1.0e-4
+  weight_decay: 1.0e-4
+  lr_scheduler: "cosine"
+  warmup_epochs: 1
+  num_workers: 0
+  loss_cls_weight: 1.0
+  loss_uncertainty_weight: 0.1
+  random_flip: true
+  random_crop: false
+  color_jitter: false
+  normalize_mean: [0.485, 0.456, 0.406]
+  normalize_std: [0.229, 0.224, 0.225]
+
+checkpoint:
+  save_dir: "simple_sim/results/haauq/"
+  save_every: 5
+  best_metric: "accuracy"
+
+logging:
+  log_dir: "simple_sim/results/logs/haauq"
+  log_every: 10

@@ -1,0 +1,30 @@
+# ── Python ───────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.coverage
+coverage*.xml
+htmlcov/
+
+# ── Virtual environments ────────────────────────────────
+.venv/
+venv/
+.venv-sim/
+env/
+
+# ── Training / experiment artifacts (heavy, reproducible) ─
+checkpoints/
+logs/
+data/
+*.pth
+*.onnx
+runs/
+
+# ── OS / editor ─────────────────────────────────────────
+.DS_Store
+Thumbs.db

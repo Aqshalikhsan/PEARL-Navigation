@@ -1,0 +1,78 @@
+# Stage-3 PPO demo config (sandbox). Runs the EXACT train_ppo loop on
+# SimpleNavEnv (env.type: simple) with a small ResNet-50 input + short rollout.
+env:
+  type: "simple"            # use SimpleNavEnv instead of AirSimEnv
+
+depth:
+  pretrained: false         # offline fallback depth net
+
+# Loaded into cfg["configs"] by train_ppo (camera / drone / mission).
+airsim_config: "simple_sim/configs/sim_env.yaml"
+
+policy:
+  cnn_backbone: "resnet50"
+  cnn_pretrained: false
+  actor_hidden: [256, 256]
+  critic_hidden: [256, 256]
+  lstm_hidden_dim: 256
+  lstm_num_layers: 1
+  latent_dim: 256
+  action_dim: 2
+  action_scale: [2.5, 2.094]
+
+ppo:
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_ratio: 0.2
+  entropy_coef: 0.01
+  value_loss_coef: 0.5
+  actor_lr: 3.0e-4
+  critic_lr: 3.0e-4
+  max_grad_norm: 0.5
+  update_epochs: 3
+  mini_batch_size: 32
+  rollout_length: 64
+  max_episodes: 4
+  max_steps_per_episode: 80
+
+lpc:
+  enabled: true
+  tau_low: 0.3
+  tau_high: 0.7
+  alpha: 0.05
+  kappa_min: 0.1
+  kappa_max: 1.0
+  kappa_init: 0.2
+  lambda_d: 0.5
+
+pget:
+  enabled: true
+  truncation_threshold: 0.8
+  belief_drift_weight: 0.1
+  consecutive_k: 5
+
+reward:
+  lambda_p: 1.0
+  lambda_c: 5.0
+  lambda_s: 0.5
+  lambda_a: 0.3
+  lambda_omega: 0.1
+  lambda_u: 0.2
+  d_collision: 0.5
+  d_safety: 1.5
+  sigma_s: 0.5
+  goal_radius: 1.0
+
+perception_weights:
+  haauq_checkpoint: ""
+  picmdr_checkpoint: ""
+  freeze_perception: false
+
+checkpoint:
+  save_dir: "simple_sim/results/ppo/"
+  save_every: 100
+  best_metric: "success_rate"
+
+logging:
+  log_dir: "simple_sim/results/logs/ppo"
+  log_every: 1

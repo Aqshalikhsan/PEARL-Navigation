@@ -1,0 +1,37 @@
+# Stage-2 PI-CMDR demo config (sandbox). Same PI-CMDR module as the paper;
+# offline fallback depth net + small frames for fast CPU runs.
+model:
+  depth_backbone: "fallback"   # -> DepthAnythingWrapper(pretrained=False), offline CNN
+  pretrained: false
+  refinement_step: 0.01
+  confidence_beta: 5.0
+  confidence_threshold: 0.5
+  refinement_iterations: 2
+  focal_length: 32.0
+  cx: 32.0
+  cy: 24.0
+  image_width: 64
+  image_height: 48
+
+training:
+  data_root: "simple_sim/data/picmdr/"
+  batch_size: 4
+  num_epochs: 3
+  learning_rate: 5.0e-4
+  weight_decay: 1.0e-4
+  lr_scheduler: "step"
+  lr_step_size: 10
+  lr_gamma: 0.5
+  num_workers: 0
+  loss_reproj_weight: 1.0
+  loss_smoothness_weight: 0.1
+  loss_descriptor_weight: 0.1
+
+checkpoint:
+  save_dir: "simple_sim/results/picmdr/"
+  save_every: 5
+  best_metric: "abs_rel"
+
+logging:
+  log_dir: "simple_sim/results/logs/picmdr"
+  log_every: 20

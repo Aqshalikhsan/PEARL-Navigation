@@ -1,0 +1,15 @@
+# Extra dependencies for running on the real AirSim + Unreal Engine 4.27
+# simulator (training / data collection / evaluation against the live sim).
+#
+# The 'airsim' client is unmaintained and pins old transitive packages, so
+# install these in a DEDICATED environment with Python 3.10 and numpy < 2.
+# (The base requirements.txt + the lightweight envs/simple_sim_env.py run fine
+# on newer Python without these.)
+#
+#   python3.10 -m venv .venv-sim
+#   .venv-sim/Scripts/activate   # (Windows)
+#   pip install -r requirements.txt -r requirements-sim.txt
+
+numpy<2.0
+msgpack-rpc-python>=0.4.1
+airsim>=1.8.1

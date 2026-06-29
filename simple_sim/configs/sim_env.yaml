@@ -1,0 +1,30 @@
+# Lightweight SimpleNavEnv settings (loaded as cfg["configs"] by train_ppo).
+# Small camera so the SAME ResNet-50 + HAA-UQ stack runs fast on CPU.
+camera:
+  name: "front_center"
+  width: 64
+  height: 48
+  fov_degrees: 90
+  focal_length: 32.0   # (W/2)/tan(45deg) for 64px width
+  cx: 32.0
+  cy: 24.0
+
+drone:
+  max_forward_speed: 2.5    # paper: Pavo Femto
+  max_yaw_rate: 120.0
+  hover_altitude: -2.5
+
+environment:
+  area_size: 50.0
+  wind_speed_max: 5.0
+  mission_type: "free_navigation"
+  spawn_positions:
+    free_navigation:
+      start: [-18.0, -18.0, -2.5]
+      goal: [18.0, 18.0, -2.5]
+    basic_pollination:
+      start: [0.0, -20.0, -2.5]
+      goal: [0.0, 20.0, -2.5]
+    complex:
+      start: [-18.0, -18.0, -2.5]
+      goal: [18.0, 18.0, -2.5]

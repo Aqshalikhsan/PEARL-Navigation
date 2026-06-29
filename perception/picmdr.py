@@ -43,8 +43,11 @@ class DepthProjector(nn.Module):
         u = torch.arange(width, dtype=torch.float32)
         v = torch.arange(height, dtype=torch.float32)
         grid_v, grid_u = torch.meshgrid(v, u, indexing="ij")  # (H,W)
-        self.register_buffer("grid_u", grid_u)
-        self.register_buffer("grid_v", grid_v)
+        # .contiguous(): meshgrid returns non-contiguous (broadcast) views whose
+        # elements share memory, which makes load_state_dict's in-place copy_
+        # fail. Storing contiguous buffers keeps checkpoints loadable.
+        self.register_buffer("grid_u", grid_u.contiguous())
+        self.register_buffer("grid_v", grid_v.contiguous())
 
     def depth_to_3d(self, depth: torch.Tensor) -> torch.Tensor:
         """
@@ -152,6 +155,10 @@ class PICMDR(nn.Module):
         self.tau_c = confidence_threshold
         self.n_iter = refinement_iterations
         self.desc_head = DepthConfidenceHead(output_dim=depth_output_dim)
+        # Auxiliary scale-prediction head: gives the descriptor head a training
+        # signal in Stage-2 (predict mean scene depth from d_t), so the learned
+        # confidence-weighted descriptor is optimized instead of left random.
+        self.aux_scale_head = nn.Linear(depth_output_dim, 1)
 
     def _pose_from_action(self, action: torch.Tensor, dt: float = 0.1) -> torch.Tensor:
         """
@@ -226,25 +233,67 @@ class PICMDR(nn.Module):
 
         L_reproj = torch.tensor(0.0, device=img_t.device)
 
+        # Gradients flow into the DepthNet only when we are in train mode, inside
+        # a grad-enabled context (i.e. Stage-2 train_picmdr), AND the DepthNet
+        # actually produced a grad-bearing output. During PPO rollouts the module
+        # runs under torch.no_grad(), and a frozen / parameter-free depth net has
+        # no gradient to receive; both cases fall back to the inference-style
+        # refinement that optimizes depth *values* only.
+        differentiable = (
+            self.training and torch.is_grad_enabled() and D_t.requires_grad
+        )
+
         if img_t1 is not None and action is not None:
             T = self._pose_from_action(action, dt)  # (B, 4, 4)
 
-            D_refined = D_t.detach().clone().requires_grad_(True)
+            # enable_grad lets torch.autograd.grad work even when forward is
+            # called under no_grad (the inner refinement always needs a graph).
+            with torch.enable_grad():
+                if differentiable:
+                    # Differentiable unrolled refinement: start from the
+                    # *attached* D_t and keep every gradient-descent step in the
+                    # autograd graph (create_graph=True). The refined depth then
+                    # depends on the DepthNet parameters, so L_reproj / L_gt /
+                    # L_smooth in train_picmdr actually update the network.
+                    # (Previously D_t was detached here, silently blocking ALL
+                    # gradient to the depth network — training was a no-op.)
+                    D_refined = D_t
+                    for _ in range(self.n_iter):
+                        L_repr_iter, eps = self._reprojection_loss(
+                            D_refined, img_t, img_t1, T
+                        )
+                        grad_D = torch.autograd.grad(
+                            L_repr_iter, D_refined, create_graph=True
+                        )[0]
+                        D_refined = D_refined - self.gamma * grad_D
+                    L_reproj, eps = self._reprojection_loss(
+                        D_refined, img_t, img_t1, T
+                    )
+                else:
+                    # Inference-time refinement (Eq. 30): optimize the depth map
+                    # values only, no gradient to network parameters.
+                    D_refined = D_t.detach().clone().requires_grad_(True)
+                    for _ in range(self.n_iter):
+                        L_repr_iter, eps = self._reprojection_loss(
+                            D_refined, img_t, img_t1, T
+                        )
+                        grad_D = torch.autograd.grad(L_repr_iter, D_refined)[0]
+                        D_refined = (
+                            (D_refined - self.gamma * grad_D)
+                            .detach()
+                            .requires_grad_(True)
+                        )
+                    L_reproj, eps = self._reprojection_loss(
+                        D_refined, img_t, img_t1, T
+                    )
 
-            # Iterative physics-informed refinement (Eq. 30)
-            for _ in range(self.n_iter):
-                L_repr_iter, eps = self._reprojection_loss(D_refined, img_t, img_t1, T)
-                grad_D = torch.autograd.grad(
-                    L_repr_iter, D_refined, create_graph=self.training
-                )[0]
-                D_refined = D_refined - self.gamma * grad_D
-                D_refined = D_refined.detach().requires_grad_(True)
-
-            L_reproj, eps = self._reprojection_loss(D_refined, img_t, img_t1, T)
-            D_refined = D_refined.detach()
+            if not differentiable:
+                D_refined = D_refined.detach()
+                eps = eps.detach()
+                L_reproj = L_reproj.detach()
         else:
-            # Inference mode: no refinement
-            D_refined = D_t.detach()
+            # No motion pair available: skip refinement entirely.
+            D_refined = D_t if differentiable else D_t.detach()
             eps = torch.zeros_like(D_t)
 
         # Step 2: Pixel-wise confidence  C_t(p) = exp(-beta * epsilon_t(p))  (Eq. 32)

@@ -1,0 +1,83 @@
+# Real PPO training on SimpleNavEnv (longer than ppo_demo) — produces a working
+# best_policy.pth. Runs the exact train_ppo loop; only the env differs.
+env:
+  type: "simple"
+
+depth:
+  pretrained: false
+
+picmdr:
+  refinement_iterations: 1   # lighter depth refinement during rollout (speed)
+
+airsim_config: "simple_sim/configs/sim_env_train.yaml"
+
+policy:
+  cnn_backbone: "resnet18"     # lighter so many episodes fit on CPU
+  cnn_pretrained: false
+  actor_hidden: [256, 256]
+  critic_hidden: [256, 256]
+  lstm_hidden_dim: 256
+  lstm_num_layers: 1
+  latent_dim: 256
+  action_dim: 2
+  action_scale: [2.5, 2.094]
+
+ppo:
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_ratio: 0.2
+  entropy_coef: 0.005
+  value_loss_coef: 0.5
+  actor_lr: 3.0e-4
+  critic_lr: 1.0e-3
+  max_grad_norm: 0.5
+  update_epochs: 4
+  mini_batch_size: 64
+  rollout_length: 128
+  max_episodes: 100
+  max_steps_per_episode: 80
+
+lpc:
+  enabled: true
+  tau_low: 0.3
+  tau_high: 0.7
+  alpha: 0.03
+  kappa_min: 0.05
+  kappa_max: 0.3
+  kappa_init: 0.1
+  lambda_d: 0.5
+
+pget:
+  enabled: true
+  truncation_threshold: 0.8
+  belief_drift_weight: 0.1
+  consecutive_k: 5
+
+reward:
+  # Progress-dominant shaping so the policy must MOVE to the goal: per-step
+  # safety/alignment bonuses are disabled (they reward standing still in the
+  # clear corridor), leaving distance-progress as the main signal.
+  lambda_p: 8.0
+  lambda_c: 10.0
+  lambda_s: 0.0
+  lambda_a: 0.5          # alignment: keep heading toward the goal (suppress yaw drift)
+  lambda_omega: 0.05
+  lambda_u: 0.0
+  d_collision: 0.5
+  d_safety: 1.5
+  sigma_s: 0.5
+  goal_radius: 2.0       # slightly easier success
+
+perception_weights:
+  haauq_checkpoint: ""
+  picmdr_checkpoint: ""
+  freeze_perception: false
+
+checkpoint:
+  save_dir: "simple_sim/results/ppo/"
+  save_every: 10
+  best_metric: "success_rate"
+
+logging:
+  log_dir: "simple_sim/results/logs/ppo_train"
+  log_every: 2

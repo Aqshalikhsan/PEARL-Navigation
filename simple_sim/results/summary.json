@@ -1,0 +1,21 @@
+{
+  "stage1_haauq": {
+    "accuracy": 85.41666666666666,
+    "f1": 78.69850187265918,
+    "auc": 0.0,
+    "recall": 85.41666666666666,
+    "kappa": 0.0
+  },
+  "stage2_picmdr": {
+    "abs_rel": 0.2679780274629593,
+    "rmse": 4.35210903485616,
+    "delta_125": 0.5721028645833334,
+    "scale_err": 0.2737215558687846
+  },
+  "stage3_ppo": {
+    "best_success_rate": 0.0,
+    "avg_reward": 33.80813319321702,
+    "episodes": 4
+  },
+  "_note": "Sandbox sanity metrics from SimpleNavEnv (NOT paper results). Same modules/training code as the AirSim pipeline; only the env differs."
+}

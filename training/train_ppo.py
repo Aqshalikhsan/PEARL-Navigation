@@ -47,15 +47,17 @@ class RolloutBuffer:
         self.rewards = []
         self.log_probs = []
         self.values = []
-        self.dones = []
+        self.terminals = []  # true terminal (goal/collision) → no value bootstrap
+        self.dones = []  # episode boundary (terminal OR truncation) → stop GAE
         self.ptr = 0
 
-    def add(self, state, action, reward, log_prob, value, done):
+    def add(self, state, action, reward, log_prob, value, terminal, done):
         self.states.append(state.detach().cpu())
         self.actions.append(action.detach().cpu())
         self.rewards.append(float(reward))
         self.log_probs.append(log_prob.detach().cpu())
         self.values.append(value.detach().cpu())
+        self.terminals.append(float(terminal))
         self.dones.append(float(done))
         self.ptr += 1
 
@@ -70,11 +72,15 @@ class RolloutBuffer:
         vals_np = np.array([v.item() for v in self.values] + [last_value])
 
         for t in reversed(range(T)):
+            # Bootstrap the next value only when the step was NOT a true
+            # terminal. Time-limit / PGET truncations still bootstrap V(s_{t+1}).
             delta = (
                 self.rewards[t]
-                + gamma * vals_np[t + 1] * (1 - self.dones[t])
+                + gamma * vals_np[t + 1] * (1 - self.terminals[t])
                 - vals_np[t]
             )
+            # Stop advantage accumulation at any episode boundary (terminal
+            # or truncation) so it does not bleed across episodes.
             gae = delta + gamma * gae_lambda * (1 - self.dones[t]) * gae
             advantages[t] = gae
 
@@ -160,20 +166,38 @@ def train(cfg_path: str):
     print(f"[train_ppo] Device: {device}")
 
     # ── Environment ──────────────────────────────────────────────────────
-    env = AirSimEnv(cfg)
+    # Default is the high-fidelity AirSim env; the lightweight SimpleNavEnv can
+    # be selected via config (env.type: "simple") so this exact training loop
+    # runs without AirSim. Only the environment differs.
+    env_type = cfg.get("env", {}).get("type", "airsim")
+    if env_type == "simple":
+        from simple_sim.env import SimpleNavEnv
+
+        env = SimpleNavEnv(cfg)
+    else:
+        env = AirSimEnv(cfg)
 
     # ── Agent ────────────────────────────────────────────────────────────
     agent = PEARLNavAgent(cfg).to(device)
 
-    # Attach PI-CMDR
-    depth_net = DepthAnythingWrapper(pretrained=True).to(device)
+    # Attach PI-CMDR (depth output + projector sized to the camera config).
     m_cfg = cfg.get("configs", {}).get("camera", {})
+    cam_w = m_cfg.get("width", 640)
+    cam_h = m_cfg.get("height", 480)
+    depth_net = DepthAnythingWrapper(
+        pretrained=cfg.get("depth", {}).get("pretrained", True),
+        target_h=cam_h,
+        target_w=cam_w,
+    ).to(device)
     picmdr = PICMDR(
         depth_net=depth_net,
         fx=m_cfg.get("focal_length", 320.0),
         fy=m_cfg.get("focal_length", 320.0),
         cx=m_cfg.get("cx", 320.0),
         cy=m_cfg.get("cy", 240.0),
+        width=cam_w,
+        height=cam_h,
+        refinement_iterations=cfg.get("picmdr", {}).get("refinement_iterations", 3),
     ).to(device)
     agent.set_depth_net(picmdr)
 
@@ -181,13 +205,13 @@ def train(cfg_path: str):
 
     # ── Optimizers ───────────────────────────────────────────────────────
     ppo_cfg = cfg["ppo"]
-    actor_opt = optim.Adam(
-        list(agent.actor.parameters())
-        + list(agent.lstm_belief.parameters())
-        + list(agent.cnn.parameters())
-        + list(agent.haauq.parameters()),
-        lr=ppo_cfg["actor_lr"],
-    )
+    # NOTE: the rollout buffer stores *detached* latent states s_t, so no
+    # gradient can flow back into the perception backbone (CNN / HAA-UQ /
+    # LSTM) during the PPO update. Those modules are trained in Stages 1-2
+    # and used frozen here, so the policy optimizer only owns the actor head.
+    # (To train perception end-to-end you must re-encode raw observations
+    # inside the update loop instead of caching s_t.)
+    actor_opt = optim.Adam(agent.actor.parameters(), lr=ppo_cfg["actor_lr"])
     critic_opt = optim.Adam(agent.critic.parameters(), lr=ppo_cfg["critic_lr"])
 
     # ── LPC + PGET ───────────────────────────────────────────────────────
@@ -240,6 +264,8 @@ def train(cfg_path: str):
                     action_prev=prev_action,
                     hidden=hidden,
                 )
+            # Same latent state that produced action/log_prob/value above.
+            s_t = extras["s_t"]
 
             # Compute ambiguity A_t for LPC/PGET
             sigma_mean = extras["sigma_t"].abs().mean().item()
@@ -250,7 +276,7 @@ def train(cfg_path: str):
 
             # Step environment
             action_np = action.squeeze(0).cpu().numpy()
-            obs_next_np, reward, done, truncated, info = env.step(action_np)
+            obs_next_np, reward, env_done, truncated, info = env.step(action_np)
 
             # Add uncertainty reward component to reward
             action_norm = float(np.linalg.norm(action_np))
@@ -260,28 +286,31 @@ def train(cfg_path: str):
             ep_reward += reward
             global_step += 1
 
-            # Store in rollout buffer
-            s_t, _, _ = agent.encode(obs_tensor, None, prev_action, hidden)
+            # PGET: perceptual truncation (a time-limit-style truncation,
+            # NOT a true terminal — so the value is still bootstrapped).
+            pget_trunc = pget.step(A_t, delta_h)
+
+            # Distinguish a true terminal (goal reached / collision) from a
+            # truncation (time limit or PGET): only terminals stop bootstrap.
+            is_terminal = bool(env_done and not truncated)
+            episode_done = bool(env_done or pget_trunc)
+
+            # Store in rollout buffer (the *same* s_t computed above).
             buffer.add(
                 s_t.squeeze(0),
                 action.squeeze(0),
                 reward,
                 log_prob.squeeze(0),
                 value.squeeze(0),
-                float(done or truncated),
+                terminal=is_terminal,
+                done=episode_done,
             )
 
-            # PGET: check truncation
-            pget_trunc = pget.step(A_t, delta_h)
-            if pget_trunc:
-                done = True
+            done = episode_done
 
             obs_tensor = preprocess_obs(obs_next_np, device)
             ep_obs_next = obs_tensor.clone()
             prev_action = action.detach()
-
-            # Update reward A_t for env
-            env.reward_fn.lambda_u  # no-op
 
             if buffer.is_full():
                 # Compute last value for GAE
@@ -372,6 +401,11 @@ def train(cfg_path: str):
     env.close()
     logger.close()
     print(f"[train_ppo] Done. Best SR = {best_sr:.1f}%")
+    return {
+        "best_success_rate": float(best_sr),
+        "avg_reward": float(np.mean(ep_rewards)) if ep_rewards else 0.0,
+        "episodes": int(episode),
+    }
 
 
 if __name__ == "__main__":
