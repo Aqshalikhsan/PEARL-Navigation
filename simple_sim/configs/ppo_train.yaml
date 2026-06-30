@@ -37,7 +37,7 @@ ppo:
   mini_batch_size: 64
   rollout_length: 128
   max_episodes: 1000
-  max_steps_per_episode: 220   # enough for the longest curriculum level (48 m)
+  max_steps_per_episode: 220   # enough for the longest curriculum level
 
 curriculum:
   enabled: true

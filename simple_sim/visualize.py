@@ -304,7 +304,7 @@ if __name__ == "__main__":
     p.add_argument("--stochastic", action="store_true",
                    help="sample actions (matches training) instead of using the mean")
     p.add_argument("--sectors", type=int, default=0,
-                   help="spatial depth sectors fed to the policy (must match the checkpoint; 3 for curr16)")
+                   help="spatial depth sectors fed to the policy (must match the checkpoint)")
     p.add_argument("--sector-norm", dest="sector_norm", type=float, default=8.0)
     p.add_argument("--corridor-level", dest="corridor_level", type=float, default=-1.0,
                    help="curriculum level 0..1 for corridor (0.2 = 16 m / 2 obstacles); -1 = config default")
