@@ -56,16 +56,17 @@ pull the multi-gigabyte simulation projects when you actually need them.
 | Branch | What's inside | Why it's on its own branch |
 |--------|---------------|----------------------------|
 | `main` | The PEARL-Nav method: perception, policy, training, evaluation, and deployment code. | Lightweight and pip-installable — the part most people read and reuse. |
-| `env1.0` | The Unreal Engine 4.27 plantation world with **static** trees (`env_sawit_test.uproject`), plus the Blender → Substance → UE build pipeline. | A binary UE project (assets, maps) that's far too heavy to sit on `main`. |
-| `env2.0` | The Unreal Engine 4.27 plantation world with **dynamic** elements — weather, moving NPCs, and dynamic obstacles. | Same story as `env1.0`: a standalone UE project kept apart. |
+| `env1.0` | The Unreal Engine 4.27 plantation world with **static** trees (`env_sawit_test.uproject`), plus the Blender → Substance → UE build pipeline. [**↓ Download clean project**](../../releases/tag/env-v1.0-static) | A binary UE project (assets, maps) that's far too heavy to sit on `main`. |
+| `env2.0` | The Unreal Engine 4.27 plantation world with **dynamic** elements — weather, moving NPCs, and dynamic obstacles. [**↓ Download clean project**](../../releases/tag/env-v2.0-dynamic) | Same story as `env1.0`: a standalone UE project kept apart. |
 | `airsim-unreal` | The AirSim × UE4.27 glue: AirSim settings, control scripts, and docs for flying the drone inside `env1.0` / `env2.0`. | It's the bridge between the learning code and the UE worlds, and stands on its own. |
 | `feature/simple-sim-sandbox` | A pure-NumPy 2D sandbox (`SimpleNavEnv`) that runs the **exact same** modules and training scripts with no AirSim/UE dependency. | For development, debugging, CI, and quick reproducible demos — no GPU or game engine required. |
 
-**The short version:** check out `env1.0` or `env2.0` for the photorealistic
-world, take the AirSim config and scripts from `airsim-unreal` to fly in it, and
-train the policy with the code here on `main`. If you just want to watch the
-pipeline run end-to-end without a game engine, the `feature/simple-sim-sandbox`
-branch does exactly that in a few seconds.
+**The short version:** grab the photorealistic world — either from the
+[Releases](../../releases) (a clean, ready-to-open UE4.27 project zip) or by
+checking out `env1.0` / `env2.0` — take the AirSim config and scripts from
+`airsim-unreal` to fly in it, and train the policy with the code here on `main`.
+If you just want to watch the pipeline run end-to-end without a game engine, the
+`feature/simple-sim-sandbox` branch does exactly that in a few seconds.
 
 > **On reproducing the paper's results.** The simulation worlds and the full
 > PEARL-Nav code are all open here, so you're free to run the entire pipeline
