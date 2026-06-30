@@ -57,7 +57,8 @@ def greedy_avoid(env) -> np.ndarray:
 class _Policy:
     """Wraps the real PEARLNavAgent for the 'policy' controller."""
 
-    def __init__(self, env, checkpoint, device):
+    def __init__(self, env, checkpoint, device, deterministic=True, seed=0,
+                 sectors=0, sector_norm=8.0):
         import torch
 
         from perception.depth_nets.depthanything_wrapper import DepthAnythingWrapper
@@ -66,8 +67,11 @@ class _Policy:
 
         self.torch = torch
         self.device = device
+        self.deterministic = deterministic
+        torch.manual_seed(seed)  # reproducible action sampling
         w, h = env.img_w, env.img_h
-        cfg = {"policy": {"cnn_backbone": "resnet18", "cnn_pretrained": False}}
+        cfg = {"policy": {"cnn_backbone": "resnet18", "cnn_pretrained": False,
+                          "spatial_sectors": sectors, "sector_norm": sector_norm}}
         self.agent = PEARLNavAgent(cfg).to(device)
         dn = DepthAnythingWrapper(pretrained=False, target_h=h, target_w=w).to(device)
         self.agent.set_depth_net(
@@ -88,7 +92,8 @@ class _Policy:
         x = ((t - self.mean) / self.std).unsqueeze(0).to(self.device)
         with self.torch.no_grad():
             a, _, _, self.hidden, _ = self.agent.act(
-                x, action_prev=self.prev, hidden=self.hidden, deterministic=True
+                x, action_prev=self.prev, hidden=self.hidden,
+                deterministic=self.deterministic,
             )
         self.prev = a.detach()
         return a.squeeze(0).cpu().numpy()
@@ -145,7 +150,7 @@ def _iso(env, trail, lo, span, info):
         cv2.polylines(img, [pts], False, (200, 80, 30), 2)
 
     # goal marker
-    cv2.drawMarker(img, proj(*env.goal_pos, 0.0), (0, 160, 0), cv2.MARKER_STAR, 22, 3)
+    cv2.drawMarker(img, proj(*env.goal_pos, 0.0), (0, 160, 0), cv2.MARKER_TILTED_CROSS, 22, 3)
 
     # drone elevated with shadow pole + heading arrow
     dh = 1.5
@@ -165,15 +170,22 @@ def _iso(env, trail, lo, span, info):
 
 def _topdown(env, trail, lo, span, info):
     img = np.full((MAP, MAP, 3), 235, np.uint8)
-    # trees: canopy (green) + trunk (brown)
+    # Real no-go radius at flight altitude: collision fires when distance to the
+    # trunk center < trunk_radius + d_collision (the drone flies UNDER the canopy,
+    # so only the trunk blocks it). Draw that solid red disc as the true obstacle,
+    # with the leaf canopy as a faint outline for context only.
+    d_coll = getattr(env.reward_fn, "d_collision", 0.5)
+    no_go = env.trunk_radius + d_coll
     for o in env._active_obstacles:
         c = _w2p(o, lo, span)
-        cr = max(int(env.canopy_radius / span * MAP), 2)
-        cv2.circle(img, c, cr, (60, 140, 60), -1)
-        cv2.circle(img, c, max(int(env.trunk_radius / span * MAP), 2), (40, 60, 90), -1)
+        # faint canopy outline (above flight height — not a collision body)
+        cv2.circle(img, c, max(int(env.canopy_radius / span * MAP), 2), (170, 205, 170), 1)
+        # solid no-go collision disc at flight altitude (trunk + safety)
+        cv2.circle(img, c, max(int(no_go / span * MAP), 2), (70, 90, 200), -1)
+        cv2.circle(img, c, max(int(env.trunk_radius / span * MAP), 1), (40, 50, 110), -1)
     # goal
     g = _w2p(env.goal_pos, lo, span)
-    cv2.drawMarker(img, g, (0, 160, 0), cv2.MARKER_STAR, 22, 3)
+    cv2.drawMarker(img, g, (0, 160, 0), cv2.MARKER_TILTED_CROSS, 22, 3)
     cv2.circle(img, g, max(int(env.reward_fn.goal_radius / span * MAP), 3), (0, 160, 0), 1)
     # trajectory
     if len(trail) > 1:
@@ -213,6 +225,9 @@ def run(args):
         }
     env = SimpleNavEnv(cfg)
     env.set_difficulty(args.kappa)
+    # Match the curriculum length/obstacles the policy was trained on (e.g. 16 m).
+    if args.corridor_level >= 0.0 and hasattr(env, "set_corridor_level"):
+        env.set_corridor_level(args.corridor_level)
     obs, _ = env.reset(seed=args.seed)
     lo, span = _bounds(env)
     map_fn = _iso if args.map == "iso" else _topdown
@@ -221,7 +236,9 @@ def run(args):
     if args.controller == "policy":
         import torch
 
-        controller = _Policy(env, args.checkpoint, torch.device("cpu"))
+        controller = _Policy(env, args.checkpoint, torch.device("cpu"),
+                             deterministic=not args.stochastic, seed=args.seed,
+                             sectors=args.sectors, sector_norm=args.sector_norm)
 
     os.makedirs(RESULTS, exist_ok=True)
     out_mp4 = os.path.join(RESULTS, f"nav_{args.mission}.mp4")
@@ -277,13 +294,20 @@ def run(args):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--mission", default="complex",
-                   choices=["free_navigation", "basic_pollination", "complex"])
+                   choices=["free_navigation", "basic_pollination", "complex", "corridor"])
     p.add_argument("--controller", default="greedy", choices=["greedy", "policy"])
-    p.add_argument("--map", default="iso", choices=["iso", "topdown"],
-                   help="iso = pseudo-3D oblique view; topdown = flat map")
+    p.add_argument("--map", default="topdown", choices=["iso", "topdown"],
+                   help="topdown = flat map (default, easiest to read); iso = pseudo-3D")
     p.add_argument("--checkpoint", default="")
     p.add_argument("--env-config", dest="env_config", default="",
                    help="YAML with camera+spawns (match the policy's training env)")
+    p.add_argument("--stochastic", action="store_true",
+                   help="sample actions (matches training) instead of using the mean")
+    p.add_argument("--sectors", type=int, default=0,
+                   help="spatial depth sectors fed to the policy (must match the checkpoint; 3 for curr16)")
+    p.add_argument("--sector-norm", dest="sector_norm", type=float, default=8.0)
+    p.add_argument("--corridor-level", dest="corridor_level", type=float, default=-1.0,
+                   help="curriculum level 0..1 for corridor (0.2 = 16 m / 2 obstacles); -1 = config default")
     p.add_argument("--steps", type=int, default=200)
     p.add_argument("--kappa", type=float, default=0.3)
     p.add_argument("--fps", type=int, default=15)

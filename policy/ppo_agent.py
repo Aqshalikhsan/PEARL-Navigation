@@ -62,11 +62,19 @@ class PEARLNavAgent(nn.Module):
         # DepthNet is injected externally (set via set_depth_net)
         self.picmdr = None
 
+        # ── Optional spatial obstacle features (left/center/right min-depth) ──
+        # Appended directly to the policy input so the actor gets clean WHERE-is-
+        # the-obstacle info for dodging (the global pooled descriptor loses it).
+        # Default 0 = paper-faithful (latent only). Vision-only (from PI-CMDR).
+        self.n_sectors = p_cfg.get("spatial_sectors", 0)
+        self.sector_norm = p_cfg.get("sector_norm", 8.0)
+
         # ── Policy ──────────────────────────────────────────────────────
+        policy_in = latent_dim + self.n_sectors
         self.actor = Actor(
-            latent_dim, action_dim, p_cfg.get("actor_hidden", [256, 256]), action_scale
+            policy_in, action_dim, p_cfg.get("actor_hidden", [256, 256]), action_scale
         )
-        self.critic = Critic(latent_dim, p_cfg.get("critic_hidden", [256, 256]))
+        self.critic = Critic(policy_in, p_cfg.get("critic_hidden", [256, 256]))
 
     def set_depth_net(self, picmdr_module: PICMDR):
         """Attach PI-CMDR module (allows flexible depth backbone choice)."""
@@ -99,6 +107,7 @@ class PEARLNavAgent(nn.Module):
         Z_t, sigma_t, _ = self.haauq(features)  # (B,D), (B,D)
 
         # Step 3: PI-CMDR depth refinement
+        D_refined = None
         if self.picmdr is not None:
             D_refined, C_t, C_bar, amb_ratio, d_t, _ = self.picmdr(
                 obs, obs_next, action_prev
@@ -113,10 +122,29 @@ class PEARLNavAgent(nn.Module):
         # Step 4: LSTM temporal belief
         s_t, hidden, delta_h = self.lstm_belief(Z_t, d_t, sigma_t, hidden)
 
+        # Step 5: append spatial obstacle sectors to the policy input (if enabled)
+        sectors = None
+        if self.n_sectors > 0 and D_refined is not None:
+            sectors = self._sector_depth(D_refined)  # (B, n_sectors), ~[0,1]
+            s_t = torch.cat([s_t, sectors], dim=-1)
+
         extras = dict(
-            sigma_t=sigma_t, C_bar=C_bar, amb_ratio=amb_ratio, delta_h=delta_h
+            sigma_t=sigma_t, C_bar=C_bar, amb_ratio=amb_ratio, delta_h=delta_h,
+            sectors=sectors,
         )
         return s_t, hidden, extras
+
+    def _sector_depth(self, depth: torch.Tensor) -> torch.Tensor:
+        """
+        Left/center/right (n_sectors) obstacle closeness from the depth map.
+        Splits the frame into vertical columns, takes the nearest depth in each,
+        and returns closeness in [0,1] (≈1 = obstacle very near in that sector).
+        """
+        B, _, H, W = depth.shape
+        band = depth[:, :, int(H * 0.30):int(H * 0.88), :]  # rows where trunks sit
+        cols = torch.chunk(band, self.n_sectors, dim=3)
+        near = torch.stack([c.amin(dim=(1, 2, 3)) for c in cols], dim=1)  # (B,n)
+        return torch.clamp(1.0 - near / self.sector_norm, 0.0, 1.0)
 
     def act(
         self,

@@ -62,6 +62,9 @@ class SimpleNavEnv(gym.Env):
         self.canopy_height = 2.0  # vertical extent of fronds
         self.intra_row = 5.5  # tree spacing within a row (5-6 m)
         self.inter_row = 8.0  # row spacing between rows (7-9 m)
+        self.corridor_halfwidth = env_cfg.get("corridor_halfwidth", 3.0)  # wall dist (m)
+        self.lateral_bound = env_cfg.get("lateral_bound", 4.0)  # transparent fence (m)
+        self.corridor_obstacle_spacing = env_cfg.get("corridor_obstacle_spacing", 4.0)
         self.view_dist = 25.0  # render / sensing range (m)
         self.wind_max = env_cfg.get("wind_speed_max", 5.0)  # m/s
 
@@ -112,6 +115,11 @@ class SimpleNavEnv(gym.Env):
           - complex          : narrower corridor with staggered intrusions
         Returns world-frame (x, y) trunk centers.
         """
+        # Corridor SLALOM: obstacles randomized per episode (see reset /
+        # _build_corridor_obstacles). This is just the initial default.
+        if self.mission == "corridor":
+            return self._build_corridor_obstacles(np.random.default_rng(0))
+
         # Travel frame: u along start->goal, v perpendicular.
         c, s = math.cos(self._row_dir), math.sin(self._row_dir)
         span = float(np.linalg.norm(self.goal_pos - self.start_pos)) + self.area
@@ -146,6 +154,30 @@ class SimpleNavEnv(gym.Env):
                 pts = pts[d > 2.5]
         return pts
 
+    def _to_world(self, u, v):
+        c, s = math.cos(self._row_dir), math.sin(self._row_dir)
+        return (self.start_pos[0] + u * c - v * s,
+                self.start_pos[1] + u * s + v * c)
+
+    def _build_corridor_obstacles(self, rng=None) -> np.ndarray:
+        """
+        FIXED corridor slalom: central obstacles at deterministic, alternating
+        sides (weave right/left) spaced by corridor_obstacle_spacing, plus side
+        reference rows just outside the transparent fence. One fixed course the
+        vision policy learns to dodge (straight + dodge).
+        """
+        L = float(np.linalg.norm(self.goal_pos - self.start_pos))
+        pts = []
+        k = 0
+        for u in np.arange(3.0, L - 2.0, self.corridor_obstacle_spacing):
+            off = 2.0 if (k % 2 == 0) else -2.0
+            pts.append(self._to_world(u, off))
+            k += 1
+        for u in np.arange(-3.0, L + 5.0, self.intra_row):
+            for side in (5.5, -5.5):
+                pts.append(self._to_world(u, side))
+        return np.array(pts, dtype=np.float32)
+
     def _jittered_obstacles(self, rng: np.random.Generator) -> np.ndarray:
         """Position jitter (planting irregularity) grows with difficulty kappa."""
         if len(self._obstacles) == 0:
@@ -159,7 +191,12 @@ class SimpleNavEnv(gym.Env):
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
         self._rng = np.random.default_rng(seed)
-        self._active_obstacles = self._jittered_obstacles(self._rng)
+        if self.mission == "corridor":
+            # Re-randomize obstacles every episode so the policy learns general
+            # vision-based dodging rather than memorizing one fixed route.
+            self._active_obstacles = self._build_corridor_obstacles(self._rng)
+        else:
+            self._active_obstacles = self._jittered_obstacles(self._rng)
         self._pos = self.start_pos.copy()
         self._theta = float(self._row_dir)
         self._step_count = 0
@@ -186,6 +223,12 @@ class SimpleNavEnv(gym.Env):
                 np.float32
             )
 
+        # Hard invisible side wall for the corridor: the drone CANNOT cross the
+        # lateral bound — its position is clamped (slides along the wall). No
+        # cross-and-reset; it must still go forward and dodge the obstacles.
+        if self.mission == "corridor":
+            self._clamp_to_corridor()
+
         self._step_count += 1
         d_curr = float(np.linalg.norm(self._pos - self.goal_pos))
         d_min = self._min_obstacle_dist()
@@ -203,12 +246,26 @@ class SimpleNavEnv(gym.Env):
         )
         reward = reward_dict["total"]
 
+        # Transparent lateral fence (corridor):
+        #  - DENSE near-fence penalty: free to weave in the inner band, penalty
+        #    ramps up only in the outer 40% as it approaches the fence (so it
+        #    learns "avoid the edge" without forbidding the central dodging).
+        #  - crossing the fence ends the episode (reset) with a terminal penalty.
+        # Hard wall now clamps position, so the drone can't cross. Keep only a
+        # gentle penalty for hugging the wall (encourages staying off the edge).
+        out_corridor = False
+        if self.mission == "corridor":
+            lat = self._lateral_dev()
+            margin = max(0.0, lat - 0.6 * self.lateral_bound)
+            reward += -0.4 * (margin / (0.4 * self.lateral_bound))
+
         success = self.reward_fn.is_success(d_curr)
         collision = self.reward_fn.is_collision(d_min)
         out_of_bounds = bool(np.any(np.abs(self._pos) > self.area / 2.0 + 6.0))
         timeout = self._step_count >= self.max_steps
 
-        done = bool(success or collision or timeout or out_of_bounds)
+        done = bool(success or collision or timeout or out_of_bounds or out_corridor)
+        # out_corridor is a penalized terminal (no value bootstrap), like collision.
         truncated = bool((timeout or out_of_bounds) and not (success or collision))
 
         self._prev_dist = d_curr
@@ -218,6 +275,7 @@ class SimpleNavEnv(gym.Env):
             **reward_dict,
             "success": success,
             "collision": collision,
+            "out_corridor": out_corridor,
             "d_goal": d_curr,
             "d_min": d_min,
             "step": self._step_count,
@@ -233,10 +291,58 @@ class SimpleNavEnv(gym.Env):
     def set_difficulty(self, kappa: float):
         self._kappa = float(np.clip(kappa, 0.0, 1.0))
 
+    def set_corridor_level(self, level: float):
+        """
+        Curriculum control for the corridor: level 0 = short & 1 obstacle (easy),
+        level 1 = long & many obstacles (hard). Updates start/goal length and
+        obstacle spacing, then rebuilds the course.
+        """
+        level = float(np.clip(level, 0.0, 1.0))
+        self.curriculum_level = level
+        L = 8.0 + level * (48.0 - 8.0)          # corridor length 8 m .. 48 m
+        half = L / 2.0
+        self.start_pos = np.array([0.0, -half], dtype=np.float32)
+        self.goal_pos = np.array([0.0, half], dtype=np.float32)
+        self._row_dir = math.atan2(
+            self.goal_pos[1] - self.start_pos[1], self.goal_pos[0] - self.start_pos[0]
+        )
+        n_obs = int(round(1 + level * 5))        # 1 .. 6 central obstacles
+        self.corridor_obstacle_spacing = L / (n_obs + 1)
+        # Episode length scales with corridor length so easy (short) levels end
+        # quickly — success is close, fewer wasted wandering steps.
+        self.max_steps = int(L / (self.max_speed * self.dt) * 1.8)
+        self._obstacles = self._build_obstacles()
+
     # ── Internals ────────────────────────────────────────────────────────
     @staticmethod
     def _wrap(angle: float) -> float:
         return (angle + math.pi) % (2 * math.pi) - math.pi
+
+    def _clamp_to_corridor(self):
+        """Hard invisible side wall: clamp lateral position to +/- lateral_bound."""
+        d = self.goal_pos - self.start_pos
+        n = float(np.linalg.norm(d))
+        if n < 1e-6:
+            return
+        dirv = d / n
+        rel = self._pos - self.start_pos
+        along = float(np.dot(rel, dirv))
+        perp = rel - along * dirv
+        latmag = float(np.linalg.norm(perp))
+        if latmag > self.lateral_bound:
+            perp = perp * (self.lateral_bound / latmag)
+            self._pos = (self.start_pos + along * dirv + perp).astype(np.float32)
+
+    def _lateral_dev(self) -> float:
+        """Perpendicular distance of the drone from the start->goal centerline."""
+        d = self.goal_pos - self.start_pos
+        n = float(np.linalg.norm(d))
+        if n < 1e-6:
+            return 0.0
+        dirv = d / n
+        rel = self._pos - self.start_pos
+        perp = rel - float(np.dot(rel, dirv)) * dirv
+        return float(np.linalg.norm(perp))
 
     def _min_obstacle_dist(self) -> float:
         if len(self._active_obstacles) == 0:

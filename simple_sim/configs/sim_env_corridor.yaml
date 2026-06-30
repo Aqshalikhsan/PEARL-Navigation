@@ -1,0 +1,27 @@
+# Straight bounded corridor (~36 m) with tree walls at +/- 3 m.
+# Tight side boundaries -> fast-to-learn centering (drift hits a wall), still
+# plain go-straight PPO (no waypoints).
+camera:
+  name: "front_center"
+  width: 64
+  height: 48
+  fov_degrees: 90
+  focal_length: 32.0
+  cx: 32.0
+  cy: 24.0
+
+drone:
+  max_forward_speed: 2.5
+  max_yaw_rate: 120.0
+  hover_altitude: -2.5
+
+environment:
+  area_size: 50.0
+  wind_speed_max: 5.0
+  mission_type: "corridor"
+  lateral_bound: 5.0            # transparent fence: cross it -> episode resets
+  corridor_obstacle_spacing: 7.0   # ~4 fixed central obstacles to weave past
+  spawn_positions:
+    corridor:                   # ~32 m fixed slalom course (straight + dodge, hard walls)
+      start: [0.0, -16.0, -2.5]
+      goal: [0.0, 16.0, -2.5]

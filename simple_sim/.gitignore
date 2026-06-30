@@ -1,6 +1,9 @@
 # Sandbox-generated artifacts — do NOT commit (heavy / reproducible)
 data/
+data_corridor/
 results/**/*.pth
+# generated training/monitoring images (regenerate on demand)
+results/*.png
 results/logs/
 results/haauq/
 results/picmdr/

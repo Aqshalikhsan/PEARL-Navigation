@@ -114,7 +114,9 @@ def load_perception_weights(agent: PEARLNavAgent, cfg: dict, device):
 
     haauq_ckpt = pw.get("haauq_checkpoint", "")
     if haauq_ckpt and os.path.exists(haauq_ckpt):
-        ck = torch.load(haauq_ckpt, map_location=device)
+        # weights_only=False: checkpoints embed a metrics dict with numpy scalars,
+        # which PyTorch >=2.6 rejects under the new weights_only=True default.
+        ck = torch.load(haauq_ckpt, map_location=device, weights_only=False)
         # Load only haauq sub-keys
         state = ck.get("model", ck)
         haauq_state = {
@@ -131,7 +133,7 @@ def load_perception_weights(agent: PEARLNavAgent, cfg: dict, device):
 
     picmdr_ckpt = pw.get("picmdr_checkpoint", "")
     if picmdr_ckpt and os.path.exists(picmdr_ckpt) and agent.picmdr is not None:
-        ck = torch.load(picmdr_ckpt, map_location=device)
+        ck = torch.load(picmdr_ckpt, map_location=device, weights_only=False)
         agent.picmdr.load_state_dict(ck.get("model", ck), strict=False)
         print(f"[train_ppo] Loaded PI-CMDR from {picmdr_ckpt}")
 
@@ -203,6 +205,14 @@ def train(cfg_path: str):
 
     load_perception_weights(agent, cfg, device)
 
+    # Optionally resume the FULL agent (perception + actor + critic) from a prior
+    # checkpoint, to continue training instead of starting from a random actor.
+    resume = cfg.get("resume_checkpoint", "")
+    if resume and os.path.exists(resume):
+        ck = torch.load(resume, map_location=device, weights_only=False)
+        agent.load_state_dict(ck.get("model", ck), strict=False)
+        print(f"[train_ppo] Resumed full agent from {resume} (SR={ck.get('sr', '?')})")
+
     # ── Optimizers ───────────────────────────────────────────────────────
     ppo_cfg = cfg["ppo"]
     # NOTE: the rollout buffer stores *detached* latent states s_t, so no
@@ -217,6 +227,20 @@ def train(cfg_path: str):
     # ── LPC + PGET ───────────────────────────────────────────────────────
     lpc = LPCScheduler(cfg)
     pget = PGETMonitor(cfg)
+
+    # ── Curriculum (optional, success-driven) ─────────────────────────────
+    # Grows corridor length + obstacle count once the policy succeeds reliably,
+    # so it first learns on an easy course (frequent success → reward signal)
+    # then scales up. Requires an env that exposes set_corridor_level().
+    cur_cfg = cfg.get("curriculum", {})
+    cur_on = cur_cfg.get("enabled", False) and hasattr(env, "set_corridor_level")
+    cur_level = cur_cfg.get("init_level", 0.0)
+    cur_step = cur_cfg.get("step", 0.1)
+    cur_adv_sr = cur_cfg.get("advance_sr", 70.0)  # % over recent window to level up
+    cur_window = deque(maxlen=cur_cfg.get("window", 20))
+    if cur_on:
+        env.set_corridor_level(cur_level)
+        print(f"[curriculum] start level={cur_level:.2f}")
 
     # ── Rollout buffer ───────────────────────────────────────────────────
     rollout_len = ppo_cfg.get("rollout_length", 2048)
@@ -362,6 +386,18 @@ def train(cfg_path: str):
         # LPC: update kappa
         new_kappa = lpc.step()
         env.set_difficulty(new_kappa)
+
+        # Curriculum: advance the course (length + obstacles) once the policy
+        # succeeds reliably at the current level.
+        if cur_on:
+            cur_window.append(float(info.get("success", False)))
+            if (len(cur_window) == cur_window.maxlen
+                    and 100.0 * float(np.mean(cur_window)) >= cur_adv_sr
+                    and cur_level < 1.0):
+                cur_level = min(1.0, cur_level + cur_step)
+                env.set_corridor_level(cur_level)
+                cur_window.clear()
+                print(f"[curriculum] level up -> {cur_level:.2f}")
 
         sr_100 = float(np.mean(ep_successes)) * 100
         avg_rew = float(np.mean(ep_rewards))

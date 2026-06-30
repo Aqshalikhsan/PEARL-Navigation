@@ -41,7 +41,8 @@ def _save_rgb(path, rgb):
     cv2.imwrite(path, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
 
 
-def generate(out_dir: str, n_frames: int = 240, w: int = 64, h: int = 48, seed: int = 0):
+def generate(out_dir: str, n_frames: int = 240, w: int = 64, h: int = 48, seed: int = 0,
+             env_config: str = ""):
     pic = os.path.join(out_dir, "picmdr")
     for sub in ("rgb_t", "rgb_t1", "depth_gt"):
         os.makedirs(os.path.join(pic, sub), exist_ok=True)
@@ -50,20 +51,30 @@ def generate(out_dir: str, n_frames: int = 240, w: int = 64, h: int = 48, seed: 
         for cls in ("class_0", "class_1"):
             os.makedirs(os.path.join(haa, split, cls), exist_ok=True)
 
+    base_cfg = None
+    if env_config and os.path.exists(env_config):
+        import yaml
+
+        with open(env_config) as f:
+            base_cfg = yaml.safe_load(f)
+
     missions = ["free_navigation", "basic_pollination", "complex"]
     actions = []
     rng = np.random.default_rng(seed)
     i = 0
     ep = 0
     while i < n_frames:
-        mission = missions[ep % len(missions)]
-        cfg = {
-            "configs": {
-                "camera": {"width": w, "height": h, "fov_degrees": 90},
-                "environment": {"mission_type": mission},
-            },
-            "ppo": {"max_steps_per_episode": 60},
-        }
+        if base_cfg is not None:
+            cfg = {"configs": base_cfg, "ppo": {"max_steps_per_episode": 60}}
+        else:
+            mission = missions[ep % len(missions)]
+            cfg = {
+                "configs": {
+                    "camera": {"width": w, "height": h, "fov_degrees": 90},
+                    "environment": {"mission_type": mission},
+                },
+                "ppo": {"max_steps_per_episode": 60},
+            }
         env = SimpleNavEnv(cfg)
         env.set_difficulty(0.3)
         env.reset(seed=seed + ep)
@@ -110,5 +121,7 @@ if __name__ == "__main__":
     p.add_argument("--width", type=int, default=64)
     p.add_argument("--height", type=int, default=48)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--env-config", dest="env_config", default="",
+                   help="YAML env config (camera+mission+spawn) to generate from")
     args = p.parse_args()
-    generate(args.out, args.frames, args.width, args.height, args.seed)
+    generate(args.out, args.frames, args.width, args.height, args.seed, args.env_config)

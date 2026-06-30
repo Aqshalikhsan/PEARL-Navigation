@@ -1,5 +1,5 @@
-# Real PPO training on SimpleNavEnv (longer than ppo_demo) — produces a working
-# best_policy.pth. Runs the exact train_ppo loop; only the env differs.
+# PPO training on the SimpleNavEnv corridor sandbox. Runs the same train_ppo
+# loop used for the full pipeline; only the environment differs.
 env:
   type: "simple"
 
@@ -14,6 +14,8 @@ airsim_config: "simple_sim/configs/sim_env_train.yaml"
 policy:
   cnn_backbone: "resnet18"     # lighter so many episodes fit on CPU
   cnn_pretrained: false
+  spatial_sectors: 3           # left/center/right obstacle closeness -> actor (dodging)
+  sector_norm: 8.0
   actor_hidden: [256, 256]
   critic_hidden: [256, 256]
   lstm_hidden_dim: 256
@@ -26,24 +28,31 @@ ppo:
   gamma: 0.99
   gae_lambda: 0.95
   clip_ratio: 0.2
-  entropy_coef: 0.005
+  entropy_coef: 0.01
   value_loss_coef: 0.5
-  actor_lr: 3.0e-4
-  critic_lr: 1.0e-3
+  actor_lr: 1.0e-4         # conservative actor step for stable updates
+  critic_lr: 3.0e-4
   max_grad_norm: 0.5
   update_epochs: 4
   mini_batch_size: 64
   rollout_length: 128
-  max_episodes: 100
-  max_steps_per_episode: 80
+  max_episodes: 1000
+  max_steps_per_episode: 220   # enough for the longest curriculum level (48 m)
+
+curriculum:
+  enabled: true
+  init_level: 0.2       # start at 16 m / 2 obstacles
+  step: 0.1             # each level-up: +4 m length, +~0.5 obstacle
+  advance_sr: 65.0      # level up when recent success rate >= 65%
+  window: 30            # over a longer window → more robust before leveling up
 
 lpc:
   enabled: true
   tau_low: 0.3
   tau_high: 0.7
-  alpha: 0.03
+  alpha: 0.01
   kappa_min: 0.05
-  kappa_max: 0.3
+  kappa_max: 0.3        # mild wind disturbance
   kappa_init: 0.1
   lambda_d: 0.5
 
@@ -54,24 +63,26 @@ pget:
   consecutive_k: 5
 
 reward:
-  # Progress-dominant shaping so the policy must MOVE to the goal: per-step
-  # safety/alignment bonuses are disabled (they reward standing still in the
-  # clear corridor), leaving distance-progress as the main signal.
+  # Progress-dominant shaping: distance-to-goal progress is the primary signal,
+  # with a collision penalty; per-step pose bonuses are left off here.
   lambda_p: 8.0
   lambda_c: 10.0
   lambda_s: 0.0
-  lambda_a: 2.0          # strong alignment: keep heading toward the goal (suppress yaw drift)
+  lambda_a: 0.0
   lambda_omega: 0.05
   lambda_u: 0.0
   d_collision: 0.5
   d_safety: 1.5
   sigma_s: 0.5
-  goal_radius: 2.0       # slightly easier success
+  goal_radius: 2.0
 
 perception_weights:
   haauq_checkpoint: "simple_sim/results/haauq/best_haauq.pth"
-  picmdr_checkpoint: "simple_sim/results/picmdr/best_picmdr.pth"
+  picmdr_checkpoint: "simple_sim/results/picmdr_corridor/best_picmdr.pth"
   freeze_perception: true
+
+# Optional: path to a checkpoint to resume the full agent from ("" = train fresh).
+resume_checkpoint: ""
 
 checkpoint:
   save_dir: "simple_sim/results/ppo/"
