@@ -33,48 +33,61 @@
 
 ## Overview
 
-PEARL-Nav is a **vision-only** (monocular RGB) UAV navigation framework for
-repetitive, perceptually-aliased environments such as oil-palm plantations. A
-perception stack (CNN → HAA-UQ → LSTM → PI-CMDR) produces an uncertainty-aware
-latent state that drives a PPO policy trained with a Learned Perceptual
-Curriculum (LPC) and Perception-Guided Episode Truncation (PGET).
+PEARL-Nav is a vision-only navigation framework for drones flying through
+repetitive, hard-to-localize places — think the endless look-alike rows of an
+oil-palm plantation. Everything is driven by a single forward-facing RGB camera:
+a perception stack (CNN → HAA-UQ → LSTM → PI-CMDR) turns each frame into an
+uncertainty-aware state estimate, and a PPO policy — trained with a Learned
+Perceptual Curriculum (LPC) and Perception-Guided Episode Truncation (PGET) —
+turns that estimate into flight commands.
 
-This repository is the **reference implementation** of the method — the
-perception modules, the policy, the full training pipeline, and the real-world
-deployment stack — built to be reproducible and to transfer from simulation to a
-real drone (sim-to-real).
+This branch (`main`) holds the method itself: the perception modules, the policy,
+the training pipeline, and the real-world deployment stack. It's built to be
+reproducible and to carry over from simulation to a real drone (sim-to-real).
 
-## Environments
+## How this repository is organized
 
-The same PEARL-Nav code runs in two environments; only the environment layer
-changes.
+The project is made of a few very different pieces — portable Python learning
+code, two heavyweight photorealistic Unreal Engine worlds, the AirSim glue that
+connects them, and a lightweight sandbox for quick experiments. Instead of
+forcing all of that into one branch, each piece lives on its own, so you only
+pull the multi-gigabyte simulation projects when you actually need them.
 
-### Env 1 — High-fidelity AirSim + Unreal Engine 4.27
-The photorealistic oil-palm environment used to produce the paper's results.
-**The Unreal Engine 4.27 environment assets are not published here**, as they are
-part of an ongoing collaboration with an industry partner. The full integration
-code is provided nonetheless (`scripts/collect_data.py`, the AirSim configs, and
-the `env: airsim` training path), so you can still run the complete pipeline
-against **your own** AirSim/UE setup by pointing the configs at it and adjusting
-a few environment parameters (camera intrinsics, spawn points, plantation
-layout).
+| Branch | What's inside | Why it's on its own branch |
+|--------|---------------|----------------------------|
+| `main` | The PEARL-Nav method: perception, policy, training, evaluation, and deployment code. | Lightweight and pip-installable — the part most people read and reuse. |
+| `env1.0` | The Unreal Engine 4.27 plantation world with **static** trees (`env_sawit_test.uproject`), plus the Blender → Substance → UE build pipeline. | A binary UE project (assets, maps) that's far too heavy to sit on `main`. |
+| `env2.0` | The Unreal Engine 4.27 plantation world with **dynamic** elements — weather, moving NPCs, and dynamic obstacles. | Same story as `env1.0`: a standalone UE project kept apart. |
+| `airsim-unreal` | The AirSim × UE4.27 glue: AirSim settings, control scripts, and docs for flying the drone inside `env1.0` / `env2.0`. | It's the bridge between the learning code and the UE worlds, and stands on its own. |
+| `feature/simple-sim-sandbox` | A pure-NumPy 2D sandbox (`SimpleNavEnv`) that runs the **exact same** modules and training scripts with no AirSim/UE dependency. | For development, debugging, CI, and quick reproducible demos — no GPU or game engine required. |
 
-### Env 2 — `simple_sim` lightweight sandbox
-A pure-NumPy 2D simulator (`SimpleNavEnv`) that runs the **exact same** modules
-and training scripts with **no AirSim / UE dependency** — only the environment
-differs. Use it for development, debugging, CI, and quick reproducible demos. It
-provides:
+**The short version:** check out `env1.0` or `env2.0` for the photorealistic
+world, take the AirSim config and scripts from `airsim-unreal` to fly in it, and
+train the policy with the code here on `main`. If you just want to watch the
+pipeline run end-to-end without a game engine, the `feature/simple-sim-sandbox`
+branch does exactly that in a few seconds.
 
-- **Training** — the real 3-stage pipeline (HAA-UQ → PI-CMDR → PPO/LPC/PGET) on a
-  lightweight corridor/plantation env.
-- **Inference demo** — one command (`python simple_sim/demo.py`) to load a trained
-  policy and render a reproducible navigation episode.
-- **Visualization** — top-down map + first-person camera video of an episode.
+> **On reproducing the paper's results.** The simulation worlds and the full
+> PEARL-Nav code are all open here, so you're free to run the entire pipeline
+> yourself. What we don't ship are the trained checkpoints and the exact tuned
+> training configuration behind the paper's reported numbers — those are tied to
+> an ongoing industry collaboration. Training is sensitive to its
+> hyperparameters, so expect to spend some time tuning the parameters for your
+> own setup to reach comparable stability.
+
+### The lightweight sandbox at a glance
+The sandbox mirrors the AirSim interface, so the whole PEARL-Nav pipeline runs on
+top of it unchanged:
+
+- **Training** — the real 3-stage pipeline (HAA-UQ → PI-CMDR → PPO/LPC/PGET).
+- **Inference demo** — one command (`python simple_sim/demo.py`) loads a trained
+  policy and renders a reproducible navigation episode.
+- **Visualization** — top-down map + first-person camera video of a run.
 - **Monitoring & evaluation** — per-step PEARL-Nav signals and N-episode metrics.
 - **Dataset generation** — analytic ground-truth depth for perception training.
 
-See [`simple_sim/README.md`](simple_sim/README.md) for details. The Quick Start
-below covers the full AirSim pipeline (Env 1).
+See [`simple_sim/README.md`](simple_sim/README.md) for the sandbox docs. The
+Quick Start below covers the full AirSim + UE4.27 pipeline.
 
 ---
 
