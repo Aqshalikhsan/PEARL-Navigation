@@ -69,11 +69,11 @@ branch does exactly that in a few seconds.
 
 > **On reproducing the paper's results.** The simulation worlds and the full
 > PEARL-Nav code are all open here, so you're free to run the entire pipeline
-> yourself. What we don't ship are the trained checkpoints and the exact tuned
-> training configuration behind the paper's reported numbers — those are tied to
-> an ongoing industry collaboration. Training is sensitive to its
-> hyperparameters, so expect to spend some time tuning the parameters for your
-> own setup to reach comparable stability.
+> end-to-end. The pretrained checkpoints and the tuned training configuration
+> behind the paper's reported numbers are maintained under our ongoing industry
+> collaboration and are **available on reasonable request**. As with most deep-RL
+> setups, training is sensitive to its hyperparameters, so reaching comparable
+> stability on a new environment typically takes some parameter tuning.
 
 ### The lightweight sandbox at a glance
 The sandbox mirrors the AirSim interface, so the whole PEARL-Nav pipeline runs on
