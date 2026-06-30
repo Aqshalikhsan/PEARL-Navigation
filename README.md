@@ -68,13 +68,23 @@ checking out `env1.0` / `env2.0` — take the AirSim config and scripts from
 If you just want to watch the pipeline run end-to-end without a game engine, the
 `feature/simple-sim-sandbox` branch does exactly that in a few seconds.
 
-> **On reproducing the paper's results.** The simulation worlds and the full
-> PEARL-Nav code are all open here, so you're free to run the entire pipeline
-> end-to-end. The pretrained checkpoints and the tuned training configuration
-> behind the paper's reported numbers are maintained under our ongoing industry
-> collaboration and are **available on reasonable request**. As with most deep-RL
-> setups, training is sensitive to its hyperparameters, so reaching comparable
-> stability on a new environment typically takes some parameter tuning.
+> **What's open vs. available on request.** Everything needed to run the method
+> is open here: the full PEARL-Nav code, the Unreal Engine 4.27 worlds
+> ([Releases](../../releases) / branches `env1.0` & `env2.0`), and a sandbox demo
+> policy you can run right away (`simple_sim/demo.py`). What is **not** published
+> is specifically:
+>
+> 1. the **policy weights trained in the high-fidelity AirSim + UE4.27
+>    environment** (the `best_policy.pth` that reproduces the paper's reported
+>    navigation results), and
+> 2. the **tuned training configuration** (the hyperparameters) behind those
+>    numbers.
+>
+> Both are maintained under our ongoing industry collaboration and are
+> **available on reasonable request**. As with most deep-RL setups, training is
+> sensitive to these hyperparameters, so reaching comparable stability typically
+> takes some tuning. (The checkpoint shipped with the sandbox demo is a small
+> illustrative policy, not the high-fidelity model.)
 
 ### The lightweight sandbox at a glance
 The sandbox mirrors the AirSim interface, so the whole PEARL-Nav pipeline runs on
