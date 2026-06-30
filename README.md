@@ -31,6 +31,53 @@
 
 ---
 
+## Overview
+
+PEARL-Nav is a **vision-only** (monocular RGB) UAV navigation framework for
+repetitive, perceptually-aliased environments such as oil-palm plantations. A
+perception stack (CNN → HAA-UQ → LSTM → PI-CMDR) produces an uncertainty-aware
+latent state that drives a PPO policy trained with a Learned Perceptual
+Curriculum (LPC) and Perception-Guided Episode Truncation (PGET).
+
+This repository is the **reference implementation** of the method — the
+perception modules, the policy, the full training pipeline, and the real-world
+deployment stack — built to be reproducible and to transfer from simulation to a
+real drone (sim-to-real).
+
+## Environments
+
+The same PEARL-Nav code runs in two environments; only the environment layer
+changes.
+
+### Env 1 — High-fidelity AirSim + Unreal Engine 4.27
+The photorealistic oil-palm environment used to produce the paper's results.
+**The Unreal Engine 4.27 environment assets are not published here**, as they are
+part of an ongoing collaboration with an industry partner. The full integration
+code is provided nonetheless (`scripts/collect_data.py`, the AirSim configs, and
+the `env: airsim` training path), so you can still run the complete pipeline
+against **your own** AirSim/UE setup by pointing the configs at it and adjusting
+a few environment parameters (camera intrinsics, spawn points, plantation
+layout).
+
+### Env 2 — `simple_sim` lightweight sandbox
+A pure-NumPy 2D simulator (`SimpleNavEnv`) that runs the **exact same** modules
+and training scripts with **no AirSim / UE dependency** — only the environment
+differs. Use it for development, debugging, CI, and quick reproducible demos. It
+provides:
+
+- **Training** — the real 3-stage pipeline (HAA-UQ → PI-CMDR → PPO/LPC/PGET) on a
+  lightweight corridor/plantation env.
+- **Inference demo** — one command (`python simple_sim/demo.py`) to load a trained
+  policy and render a reproducible navigation episode.
+- **Visualization** — top-down map + first-person camera video of an episode.
+- **Monitoring & evaluation** — per-step PEARL-Nav signals and N-episode metrics.
+- **Dataset generation** — analytic ground-truth depth for perception training.
+
+See [`simple_sim/README.md`](simple_sim/README.md) for details. The Quick Start
+below covers the full AirSim pipeline (Env 1).
+
+---
+
 ## Quick Start
 
 ### 1. Install dependencies
