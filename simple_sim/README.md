@@ -16,6 +16,9 @@ Only the environment differs — all perception (`perception/`), policy
 #    Loads the trained policy, runs one episode, writes a video + montage.
 python simple_sim/demo.py
 
+# 1b. Stronger policy on a longer gated corridor (best_policy_2.0.pth).
+python simple_sim/demo2.py
+
 # 2. Quick end-to-end pipeline check (no training).
 python simple_sim/smoke_test.py
 ```
@@ -28,8 +31,8 @@ git lfs install
 git lfs pull
 ```
 
-It is also attached to the GitHub Release (`best_policy.pth`) if you prefer a
-direct download.
+Both checkpoints are also attached to the GitHub Release (`best_policy.pth` and
+`best_policy_2.0.pth`) if you prefer a direct download.
 
 ## Assets matching the paper
 `SimpleNavEnv` reproduces the paper's experimental configuration:
@@ -57,6 +60,7 @@ are in [`assets/`](assets/).
 simple_sim/
   env.py              SimpleNavEnv (the only thing that differs from AirSim)
   demo.py             one-command reproducible inference demo
+  demo2.py            inference demo for best_policy_2.0.pth (gated corridor)
   visualize.py        render an episode: top-down map + FPV camera -> MP4/montage
   monitor.py          stream PEARL-Nav signals per step; evaluate N episodes
   live_plot.py        lightweight live training viewer (SR/reward PNG)
@@ -77,6 +81,13 @@ simple_sim/
 # Reproducible demo episode (fixed seed) -> simple_sim/results/nav_corridor.mp4
 python simple_sim/demo.py
 python simple_sim/demo.py --seed 5          # a different reproducible episode
+
+# Stronger policy on a longer gated corridor (best_policy_2.0.pth):
+#   -> simple_sim/results/nav_best_policy_2.0.mp4 (+ montage)
+# Download best_policy_2.0.pth from the GitHub Release into simple_sim/results/,
+# then run (the checkpoint is self-contained; no extra weights needed):
+python simple_sim/demo2.py
+python simple_sim/demo2.py --checkpoint path/to/best_policy_2.0.pth
 
 # Full control over the render (controller, env config, view, etc.):
 python simple_sim/visualize.py --controller policy \
