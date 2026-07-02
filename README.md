@@ -72,7 +72,7 @@ The sandbox mirrors the AirSim interface, so the whole PEARL-Nav pipeline runs o
 See the [**sandbox docs**](https://github.com/Aqshalikhsan/PEARL-Navigation/blob/feature/simple-sim-sandbox/README.md) (on the `feature/simple-sim-sandbox` branch) for details. 
 The Quick Start below covers the full AirSim + UE4.27 pipeline.
 
-This project uses continuous integration (GitHub Actions) so that every push and pull request is automatically linted and tested: keeping the codebase reproducible and catching regressions before they reach `main`
+This project uses continuous integration (GitHub Actions) so that every push and pull request is automatically linted and tested: keeping the codebase reproducible and catching regressions before they reach `main` ([GitHub Actions](https://github.com/Aqshalikhsan/PEARL-Navigation/actions))
 
 ---
 
