@@ -37,6 +37,12 @@ Both checkpoints are also attached to the GitHub Release (`best_policy.pth` and
 ## Assets matching the paper
 `SimpleNavEnv` reproduces the paper's experimental configuration:
 
+## Demo video
+
+<div align="center">
+  <video src="assets/0702_demo.mp4" controls style="max-width: 100%;"></video>
+</div>
+
 | Item | Paper value | In `env.py` |
 |------|-------------|-------------|
 | Arena | 50 m × 50 m | `area = 50` |
