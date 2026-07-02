@@ -1,5 +1,5 @@
 <h1 align="center">
-Sawit Drone Sim — AirSim × UE4.27
+Oil Palm Static Sim — AirSim × UE4.27
 </h1>
 
 <p align="center">
