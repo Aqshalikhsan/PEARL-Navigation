@@ -1,13 +1,38 @@
 # simple_sim — Lightweight Oil-Palm Navigation Sandbox
 
 A pure-NumPy 2D simulator (`SimpleNavEnv`) that runs the **exact same**
-PEARL-Nav modules and training scripts **without AirSim / Unreal Engine 4.27**.
-Only the environment differs — all perception (`perception/`), policy
-(`policy/`), and training code (`training/`) are reused unchanged.
+PEARL-Nav modules **without AirSim / Unreal Engine 4.27**. Built for quick
+review, debugging, and CI — no GPU, no heavy dependencies, no complex setup.
 
-> ⚠️ This is a sandbox for development, debugging, and CI. Numbers produced here
-> are sanity checks, **not** the paper's results, which require the high-fidelity
-> AirSim environment.
+> For **industrial-grade** training and evaluation, swap in the full Unreal
+> Engine 4.27 + AirSim pipeline (see `deployment/` and the `env1.0` / `env2.0`
+> branches). The sandbox reuses the identical perception, policy, and training
+> code — only the environment backend changes.
+
+## Demo video
+
+<div align="center">
+  <video src="assets/0702_demo.mp4" controls style="max-width: 100%;"></video>
+</div>
+
+## What's open vs. available on request
+
+**Open (everything needed to understand and run the method):**
+- Full PEARL-Nav code — perception, policy, training (`perception/`, `policy/`, `training/`)
+- Pure-NumPy sandbox environment (`simple_sim/env.py`)
+- Reproducible inference demos (`simple_sim/demo.py`, `simple_sim/demo2.py`)
+- Unreal Engine 4.27 worlds on the `env1.0` and `env2.0` branches (Releases)
+- Sandbox demo policy — runs immediately on CPU (`simple_sim/results/ppo/best_policy.pth` via Git LFS)
+
+**Available on request (maintained under our ongoing industry collaboration):**
+- Policy weights trained in the high-fidelity AirSim + UE 4.27 environment
+  (the `best_policy.pth` / `best_policy_2.0.pth` that reproduce the paper's
+  reported navigation results)
+- Tuned training configuration (hyperparameters) behind those numbers
+
+As with most deep-RL setups, training is sensitive to these hyperparameters,
+so reaching comparable stability typically takes tuning. The checkpoint shipped
+with the sandbox is a small illustrative policy, not the high-fidelity model.
 
 ## Quick start
 
@@ -31,17 +56,8 @@ git lfs install
 git lfs pull
 ```
 
-Both checkpoints are also attached to the GitHub Release (`best_policy.pth` and
-`best_policy_2.0.pth`) if you prefer a direct download.
-
 ## Assets matching the paper
 `SimpleNavEnv` reproduces the paper's experimental configuration:
-
-## Demo video
-
-<div align="center">
-  <video src="assets/0702_demo.mp4" controls style="max-width: 100%;"></video>
-</div>
 
 | Item | Paper value | In `env.py` |
 |------|-------------|-------------|
