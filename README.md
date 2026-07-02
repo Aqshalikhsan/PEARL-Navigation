@@ -21,6 +21,8 @@
 
 **[Aqshal Nur Ikhsan](https://scholar.google.com/citations?user=kZksRg4AAAAJ&hl=id)**, **[Ronny Mardiyanto](https://scholar.google.com/citations?user=Mv4b4TUAAAAJ&hl=id)**, **[Kai-Yi Wong](https://scholar.google.com/citations?user=D1CUvlcAAAAJ&hl=zh-TW)**, [Mokhamad Nur Cahyadi](https://scholar.google.co.id/citations?user=FFHVqk4H-20C&hl=id)
 
+*IEEE Sensors Journal, 2026*
+
 </div>
 
 <p align="center">
@@ -49,6 +51,12 @@ The project is made of a few very different pieces — portable Python learning 
 
 **The short version:** grab the photorealistic world — either from the [Releases](../../releases) (a clean, ready-to-open UE4.27 project zip) or by checking out `env1.0` / `env2.0` — take the AirSim config and scripts from `airsim-unreal` to fly in it, and train the policy with the code here on `main`. If you just want to watch the pipeline run end-to-end without a game engine, the `feature/simple-sim-sandbox` branch does exactly that in a few seconds.
 
+> To keep review and reproduction lightweight, everything needed to **run the method** is open here:
+>
+> - the full **PEARL-Nav code**,
+> - the **Unreal Engine 4.27 worlds** ([Releases](../../releases) / branches `env1.0` & `env2.0`), and
+> - a **sandbox demo policy** you can run right away (`simple_sim/demo.py`).
+
 ### The Lightweight Sandbox at a Glance
 
 Running the method inside AirSim + Unreal Engine 4.27 is realistic but demanding: it needs a capable GPU, a multi-gigabyte project download, and a fair amount of setup, which makes quick review and reproduction impractical. To lower that barrier, we ship a **lightweight sandbox** that runs the *exact same* PEARL-Nav modules and training scripts on a pure-NumPy 2D environment. Anyone can clone the repo and see the full pipeline run in seconds — no AirSim, no Unreal Engine, no GPU. For industrial use or high-fidelity experiments, the full AirSim + UE4.27 environment remains available for training and deployment.
@@ -61,7 +69,8 @@ The sandbox mirrors the AirSim interface, so the whole PEARL-Nav pipeline runs o
 - **Monitoring & evaluation** — per-step PEARL-Nav signals and N-episode metrics.
 - **Dataset generation** — analytic ground-truth depth for perception training.
 
-See [`simple_sim/README.md`](simple_sim/README.md) for the sandbox docs. The Quick Start below covers the full AirSim + UE4.27 pipeline.
+See the [**sandbox docs**](https://github.com/Aqshalikhsan/PEARL-Navigation/blob/feature/simple-sim-sandbox/README.md) (on the `feature/simple-sim-sandbox` branch) for details. 
+The Quick Start below covers the full AirSim + UE4.27 pipeline.
 
 ---
 
