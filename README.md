@@ -1,195 +1,155 @@
+# simple_sim — Lightweight Oil-Palm Navigation Sandbox
+
+A pure-NumPy 2D simulator (`SimpleNavEnv`) that runs the **exact same**
+PEARL-Nav modules **without AirSim / Unreal Engine 4.27**. Built for quick
+review, debugging, and CI — no GPU, no heavy dependencies, no complex setup.
+
+> For **industrial-grade** training and evaluation, swap in the full Unreal
+> Engine 4.27 + AirSim pipeline (see `deployment/` and the `env1.0` / `env2.0`
+> branches). The sandbox reuses the identical perception, policy, and training
+> code — only the environment backend changes.
+
+
+
+
 <div align="center">
-
-<img width="7779" height="2989" alt="assets" src="https://github.com/user-attachments/assets/fda8765c-5995-49b5-b74e-d28b7ee66ac7" />
-
-<br/>
-
-<p>
-  <img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white" />
-  <img src="https://img.shields.io/badge/PyTorch-2.x-EE4C2C?style=flat-square&logo=pytorch&logoColor=white" />
-  <img src="https://img.shields.io/badge/AirSim-Simulator-2E8B57?style=flat-square" />
-  <img src="https://img.shields.io/badge/Unreal%20Engine-4.27-313131?style=flat-square&logo=unrealengine&logoColor=white" />
-  <img src="https://img.shields.io/badge/status-active-brightgreen?style=flat-square" />
-  <img src="https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white" />
-</p>
-
+  <video src="https://github.com/user-attachments/assets/011a8309-eed9-4d5b-a876-41ce9655f81d" width="800"></video>
 </div>
 
 <div align="center">
-
-  ### PEARL: Perception-Enhanced and Uncertainty-Aware Reinforcement Learning for Navigation
-
-**[Aqshal Nur Ikhsan](https://scholar.google.com/citations?user=kZksRg4AAAAJ&hl=id)**, **[Ronny Mardiyanto](https://scholar.google.com/citations?user=Mv4b4TUAAAAJ&hl=id)**, **[Kai-Yi Wong](https://scholar.google.com/citations?user=D1CUvlcAAAAJ&hl=zh-TW)**, [Mokhamad Nur Cahyadi](https://scholar.google.co.id/citations?user=FFHVqk4H-20C&hl=id)
-
-*IEEE Sensors Journal, 2026*
-
+  <video src="assets/0702_demo.mp4" controls style="max-width: 100%;"></video>
 </div>
 
-<p align="center">
-  <img src="assets/real-drone.gif" width="800">
-</p>
+## What's open vs. available on request
 
----
+**Open (everything needed to understand and run the method):**
+- Full PEARL-Nav code — perception, policy, training (`perception/`, `policy/`, `training/`)
+- Pure-NumPy sandbox environment (`simple_sim/env.py`)
+- Reproducible inference demos (`simple_sim/demo.py`, `simple_sim/demo2.py`)
+- Unreal Engine 4.27 worlds on the `env1.0` and `env2.0` branches (Releases)
+- Sandbox demo policy — runs immediately on CPU (`simple_sim/results/ppo/best_policy.pth` via Git LFS)
 
-## Overview
+**Available on request (maintained under our ongoing industry collaboration):**
+- Policy weights trained in the high-fidelity AirSim + UE 4.27 environment
+  (the `best_policy.pth` / `best_policy_2.0.pth` that reproduce the paper's
+  reported navigation results)
+- Tuned training configuration (hyperparameters) behind those numbers
 
-PEARL-Nav is a vision-only navigation framework for drones flying through
-repetitive, hard-to-localize places — think the endless look-alike rows of an
-oil-palm plantation. Everything is driven by a single forward-facing RGB camera:
-a perception stack (CNN → HAA-UQ → LSTM → PI-CMDR) turns each frame into an
-uncertainty-aware state estimate, and a PPO policy — trained with a Learned
-Perceptual Curriculum (LPC) and Perception-Guided Episode Truncation (PGET) —
-turns that estimate into flight commands.
+As with most deep-RL setups, training is sensitive to these hyperparameters,
+so reaching comparable stability typically takes tuning. The checkpoint shipped
+with the sandbox is a small illustrative policy, not the high-fidelity model.
 
-This branch (`main`) holds the method itself: the perception modules, the policy,
-the training pipeline, and the real-world deployment stack. It's built to be
-reproducible and to carry over from simulation to a real drone (sim-to-real).
+## Quick start
 
-## How this repository is organized
-
-The project is made of a few very different pieces — portable Python learning
-code, two heavyweight photorealistic Unreal Engine worlds, the AirSim glue that
-connects them, and a lightweight sandbox for quick experiments. Instead of
-forcing all of that into one branch, each piece lives on its own, so you only
-pull the multi-gigabyte simulation projects when you actually need them.
-
-| Branch | What's inside | Why it's on its own branch |
-|--------|---------------|----------------------------|
-| `main` | The PEARL-Nav method: perception, policy, training, evaluation, and deployment code. | Lightweight and pip-installable — the part most people read and reuse. |
-| `env1.0` | The Unreal Engine 4.27 plantation world with **static** trees (`env_sawit_test.uproject`), plus the Blender → Substance → UE build pipeline. [**↓ Download clean project**](../../releases/tag/env-v1.0-static) | A binary UE project (assets, maps) that's far too heavy to sit on `main`. |
-| `env2.0` | The Unreal Engine 4.27 plantation world with **dynamic** elements — weather, moving NPCs, and dynamic obstacles. [**↓ Download clean project**](../../releases/tag/env-v2.0-dynamic) | Same story as `env1.0`: a standalone UE project kept apart. |
-| `airsim-unreal` | The AirSim × UE4.27 glue: AirSim settings, control scripts, and docs for flying the drone inside `env1.0` / `env2.0`. | It's the bridge between the learning code and the UE worlds, and stands on its own. |
-| `feature/simple-sim-sandbox` | A pure-NumPy 2D sandbox (`SimpleNavEnv`) that runs the **exact same** modules and training scripts with no AirSim/UE dependency. | For development, debugging, CI, and quick reproducible demos — no GPU or game engine required. |
-
-**The short version:** grab the photorealistic world — either from the
-[Releases](../../releases) (a clean, ready-to-open UE4.27 project zip) or by
-checking out `env1.0` / `env2.0` — take the AirSim config and scripts from
-`airsim-unreal` to fly in it, and train the policy with the code here on `main`.
-If you just want to watch the pipeline run end-to-end without a game engine, the
-`feature/simple-sim-sandbox` branch does exactly that in a few seconds.
-
-> **What's open vs. available on request.** Everything needed to run the method
-> is open here: the full PEARL-Nav code, the Unreal Engine 4.27 worlds
-> ([Releases](../../releases) / branches `env1.0` & `env2.0`), and a sandbox demo
-> policy you can run right away (`simple_sim/demo.py`). What is **not** published
-> is specifically:
->
-> 1. the **policy weights trained in the high-fidelity AirSim + UE4.27
->    environment** (the `best_policy.pth` that reproduces the paper's reported
->    navigation results), and
-> 2. the **tuned training configuration** (the hyperparameters) behind those
->    numbers.
->
-> Both are maintained under our ongoing industry collaboration and are
-> **available on reasonable request**. As with most deep-RL setups, training is
-> sensitive to these hyperparameters, so reaching comparable stability typically
-> takes some tuning. (The checkpoint shipped with the sandbox demo is a small
-> illustrative policy, not the high-fidelity model.)
-
-### The lightweight sandbox at a glance
-The sandbox mirrors the AirSim interface, so the whole PEARL-Nav pipeline runs on
-top of it unchanged:
-
-- **Training** — the real 3-stage pipeline (HAA-UQ → PI-CMDR → PPO/LPC/PGET).
-- **Inference demo** — one command (`python simple_sim/demo.py`) loads a trained
-  policy and renders a reproducible navigation episode.
-- **Visualization** — top-down map + first-person camera video of a run.
-- **Monitoring & evaluation** — per-step PEARL-Nav signals and N-episode metrics.
-- **Dataset generation** — analytic ground-truth depth for perception training.
-
-See [`simple_sim/README.md`](simple_sim/README.md) for the sandbox docs. The
-Quick Start below covers the full AirSim + UE4.27 pipeline.
-
----
-
-## Quick Start
-
-### 1. Install dependencies
 ```bash
-pip install -r requirements.txt
-# For simulation:
-pip install airsim==1.8.1
-# For real-world deployment:
-pip install pymavlink pyserial ffmpeg-python
+# 1. Reproducible inference demo (vision-only corridor navigation).
+#    Loads the trained policy, runs one episode, writes a video + montage.
+python simple_sim/demo.py
+
+# 1b. Stronger policy on a longer gated corridor (best_policy_2.0.pth).
+python simple_sim/demo2.py
+
+# 2. Quick end-to-end pipeline check (no training).
+python simple_sim/smoke_test.py
 ```
 
-### 2. Collect depth training data (AirSim must be running)
+`demo.py` needs the trained policy `simple_sim/results/ppo/best_policy.pth`.
+The checkpoint is stored with **Git LFS**, so fetch it with:
+
 ```bash
-python scripts/collect_data.py --config configs/config_airsim.yaml \
-                                --output data/simulation/ --frames 5000
+git lfs install
+git lfs pull
 ```
 
-### 3. Train HAA-UQ (Stage 1)
+## Assets matching the paper
+`SimpleNavEnv` reproduces the paper's experimental configuration:
+
+| Item | Paper value | In `env.py` |
+|------|-------------|-------------|
+| Arena | 50 m × 50 m | `area = 50` |
+| Tree height | 6–8 m | `tree_height = 7.0` |
+| Trunk diameter | 0.4–0.5 m | `trunk_radius = 0.225` |
+| Canopy diameter | 4–6 m | `canopy_radius = 2.5` |
+| Intra-row spacing | 5–6 m | `intra_row = 5.5` |
+| Inter-row spacing | 7–9 m | `inter_row = 8.0` |
+| Max forward speed | 2.5 m/s | `max_speed = 2.5` |
+| Max yaw rate | 120 °/s | `max_yaw` |
+| Camera | mono RGB, 90° FOV | pinhole render |
+| Missions | basic_pollination / free_navigation / complex / corridor | `mission_type` |
+
+The drone flies at a fixed hover altitude (−2.5 m), **below the canopy**, so at
+flight height the obstacle is the trunk (collision radius = `trunk_radius +
+d_collision`); the canopy is rendered for context only. Mission preview renders
+are in [`assets/`](assets/).
+
+## Layout
+```
+simple_sim/
+  env.py              SimpleNavEnv (the only thing that differs from AirSim)
+  demo.py             one-command reproducible inference demo
+  demo2.py            inference demo for best_policy_2.0.pth (gated corridor)
+  visualize.py        render an episode: top-down map + FPV camera -> MP4/montage
+  monitor.py          stream PEARL-Nav signals per step; evaluate N episodes
+  live_plot.py        lightweight live training viewer (SR/reward PNG)
+  timelapse.py        build a trajectory timelapse from a training log
+  depth_gt.py         analytic ground-truth depth (for PI-CMDR data)
+  generate_dataset.py dump datasets in DepthPairDataset / OilPalmDataset formats
+  train_demo.py       run the real train_haauq / train_picmdr / train_ppo stages
+  smoke_test.py       quick end-to-end pipeline check
+  configs/            sandbox configs (same keys as configs/, smaller)
+  assets/             mission preview images
+  results/            committed sandbox summary (summary.json)
+```
+
+## Usage
+
+### Inference & visualization
 ```bash
-python training/train_haauq.py --config configs/config_haauq.yaml
+# Reproducible demo episode (fixed seed) -> simple_sim/results/nav_corridor.mp4
+python simple_sim/demo.py
+python simple_sim/demo.py --seed 5          # a different reproducible episode
+
+# Stronger policy on a longer gated corridor (best_policy_2.0.pth):
+#   -> simple_sim/results/nav_best_policy_2.0.mp4 (+ montage)
+# Download best_policy_2.0.pth from the GitHub Release into simple_sim/results/,
+# then run (the checkpoint is self-contained; no extra weights needed):
+python simple_sim/demo2.py
+python simple_sim/demo2.py --checkpoint path/to/best_policy_2.0.pth
+
+# Full control over the render (controller, env config, view, etc.):
+python simple_sim/visualize.py --controller policy \
+    --checkpoint simple_sim/results/ppo/best_policy.pth \
+    --mission corridor --env-config simple_sim/configs/sim_env_corridor.yaml \
+    --corridor-level 0.2 --sectors 3 --map topdown
 ```
 
-### 4. Train PI-CMDR (Stage 2)
+### Training
 ```bash
-python training/train_picmdr.py --config configs/config_picmdr.yaml
+# 3-stage demo training on the sandbox env -> simple_sim/results/summary.json
+python simple_sim/train_demo.py
+
+# PPO on the corridor env (runs the real training/train_ppo loop):
+python training/train_ppo.py --config simple_sim/configs/ppo_train.yaml
+
+# Watch progress live (re-renders an SR/reward PNG from the training log):
+python simple_sim/live_plot.py --log <training-log>
 ```
 
-### 5. Train PPO + LPC + PGET (Stage 3)
+### Monitoring & evaluation
 ```bash
-python training/train_ppo.py --config configs/config_ppo.yaml \
-                              --airsim_config configs/config_airsim.yaml
+# Stream per-step PEARL-Nav signals (sigma_t, C_bar, A_t, belief drift,
+# PGET counter, LPC kappa, value, FPS):
+python simple_sim/monitor.py --mission complex
+
+# Evaluate N episodes -> table + simple_sim/results/eval_<mission>.{json,csv}:
+python simple_sim/monitor.py --episodes 10 \
+    --checkpoint simple_sim/results/ppo/best_policy.pth
 ```
 
-### 6. Evaluate
-```bash
-python evaluation/eval_navigation.py --config configs/config_ppo.yaml \
-                                      --checkpoint checkpoints/ppo/best_policy.pth \
-                                      --episodes 100
-```
+`monitor.py` runs the real `PEARLNavAgent` + PI-CMDR inference path; the same
+signals/structure apply to real deployment by swapping `SimpleNavEnv` for the
+live MAVLink telemetry + video stream in `deployment/`.
 
-### 7. Export to ONNX
-```bash
-python scripts/export_onnx.py --output_dir checkpoints/onnx/
-```
-
-### 8. Pre-flight check
-```bash
-python scripts/test_hardware.py --config configs/config_deploy.yaml
-```
-
-### 9. Real-world deployment
-```bash
-python deployment/deploy_realworld.py --config configs/config_deploy.yaml
-```
-
----
-
-## Architecture
-```
-o_t → CNN → HAA-UQ → LSTM → PI-CMDR Fusion → s_t → π_PPO(a_t | s_t)
-```
-
-| Module    | File                          | Purpose                                |
-|-----------|-------------------------------|----------------------------------------|
-| CNN       | `perception/cnn_encoder.py`   | Multi-scale local feature extraction   |
-| HAA-UQ    | `perception/haauq.py`         | Aliasing-aware attention + uncertainty |
-| LSTM      | `perception/lstm_belief.py`   | Temporal belief aggregation            |
-| PI-CMDR   | `perception/picmdr.py`        | Physics-informed depth refinement      |
-| Actor     | `policy/actor.py`             | Gaussian policy π_θ(a|s)               |
-| Critic    | `policy/critic.py`            | Value function V_ψ(s)                  |
-| LPC       | `training/curriculum.py`      | Learned perceptual curriculum          |
-| PGET      | `training/pget.py`            | Perception-guided episode truncation   |
-
----
-
-## Target Performance
-
-| Metric                        | Target     |
-|-------------------------------|-----------|
-| Navigation Success Rate       | ≥ 96.1%   |
-| Depth Abs Rel Reduction       | 10–15%    |
-| Scale Consistency Improvement | up to 30% |
-| Training Episodes (vs PPO)    | −30%      |
-| Real-world RMSE               | ≤ 0.39 m  |
-
----
-
-## Hardware (Real-World)
-- Laptop (GPU) → USB-UART → **Arduino** → PPM → ELRS TX → ELRS RX → **iNav FC**
-- Drone camera → VTX → (5.8 GHz RF) → VRX → USB → Laptop
-- iNav FC → MAVLink UDP → Laptop (telemetry)
+The PPO stage runs the real `train_ppo` loop on `SimpleNavEnv` simply by setting
+`env: {type: simple}` in the config; the AirSim path is unchanged and remains the
+default for the full pipeline.
