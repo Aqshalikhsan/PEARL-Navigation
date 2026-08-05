@@ -2,11 +2,22 @@
 PI-CMDR — Physics-Informed Cross-Modal Depth Refinement.
 
 Implements Algorithm 2 from the paper:
-  1. D_t = DepthNet(o_t)
-  2. Reprojection error: epsilon_t(p) = ||p_{t+1} - p^_{t+1}||
-  3. Physics-informed correction: D~_t = D_t - gamma * grad_D(L_reproj)
-  4. Confidence: C_t(p) = exp(-beta * epsilon_t(p))
-  5. Depth descriptor: d_t = GlobalAvgPool(D~_t ⊙ C_t)
+  1. D_t = DepthNet(o_t)                                          Eq. (23)
+  2. Photometric residual, formed WITHOUT explicit correspondence:
+     frame t+1 is warped into the frame of t by sampling it at the
+     predicted locations p^_{t+1}, and the discrepancy is measured on
+     image intensities,
+        epsilon_t(p) = || I_t(p) - I_{t+1}(p^_{t+1}(p)) ||_1       Eq. (27)
+  3. Reprojection loss over the valid-pixel set V_t:
+        L_reproj(D) = sum_{p in V_t} epsilon_t(p)^2                Eq. (30)
+  4. Physics-informed correction, fixed-budget gradient descent:
+        D^(n+1) = D^(n) - gamma_d * grad_D L_reproj(D^(n))         Eq. (31)
+  5. Confidence: C_t(p) = exp(-beta * epsilon_t(p))                Eq. (32)
+  6. Depth descriptor: z^D_t = GlobalAvgPool(D~_t ⊙ C_t)           Eq. (38)
+
+Note on step 2: the residual is photometric, not geometric. No optical flow
+or feature matching runs at inference, so there is no measured p_{t+1} to
+difference against; depth enters only through where the warp samples.
 """
 
 import numpy as np
@@ -19,7 +30,7 @@ import torch.nn.functional as F
 class DepthProjector(nn.Module):
     """
     Handles 3D projection / reprojection geometry.
-    Implements Eqs. 26-28 from the paper.
+    Implements Eqs. (24)-(26) from the paper.
     """
 
     def __init__(
@@ -52,7 +63,7 @@ class DepthProjector(nn.Module):
     def depth_to_3d(self, depth: torch.Tensor) -> torch.Tensor:
         """
         Back-project depth map to 3D points.
-        X_t = D_t(p) * K^{-1} * p~   (Eq. 26)
+        X_t = D_t(p) * K^{-1} * p~   (Eq. 24)
         Args:
             depth: (B, 1, H, W)
         Returns:
@@ -67,7 +78,7 @@ class DepthProjector(nn.Module):
     def project_3d_to_2d(self, pts3d: torch.Tensor) -> torch.Tensor:
         """
         Project 3D points to image plane.
-        p^_{t+1} = proj(K * X^_{t+1})   (Eq. 28)
+        p^_{t+1} = pi(K * X^_{t+1})   (Eq. 26)
         Args:
             pts3d: (B, 3, H, W)
         Returns:
@@ -85,7 +96,7 @@ class DepthProjector(nn.Module):
     def transform_3d(self, pts3d: torch.Tensor, T: torch.Tensor) -> torch.Tensor:
         """
         Apply rigid transformation T to 3D points.
-        X^_{t+1} = T_{t→t+1} * X_t   (Eq. 27)
+        X~_{t+1} = T_{t→t+1} * X~_t   (Eq. 25)
         Args:
             pts3d: (B, 3, H, W)
             T:     (B, 4, 4)  — SE3 transformation
@@ -104,7 +115,7 @@ class DepthProjector(nn.Module):
 class DepthConfidenceHead(nn.Module):
     """
     Lightweight MLP to produce a confidence-weighted global depth descriptor.
-    Maps D~_t * C_t → d_t  (Eq. 39)
+    Maps D~_t ⊙ C_t → z^D_t  (Eq. 38)
     """
 
     def __init__(self, output_dim: int = 64):
@@ -187,8 +198,20 @@ class PICMDR(nn.Module):
         T: torch.Tensor,
     ) -> tuple:
         """
-        Compute photometric reprojection loss L_reproj and per-pixel error.
-        epsilon_t(p) = ||p_{t+1} - p^_{t+1}||  (Eq. 29)
+        Photometric reprojection loss and the per-pixel residual it is built
+        from.
+
+        The residual is measured on image intensities after warping, not
+        between pixel coordinates, so no correspondence has to be established:
+
+            epsilon_t(p) = || I_t(p) - I_{t+1}(p^_{t+1}(p)) ||_1     Eq. (27)
+
+        and the loss is the squared residual summed over the valid-pixel set,
+
+            L_reproj(D) = sum_{p in V_t} epsilon_t(p)^2              Eq. (30)
+
+        Returns the loss together with the per-pixel residual, which the
+        confidence map of Eq. (32) consumes directly.
         """
         # Back-project
         pts3d = self.projector.depth_to_3d(depth)  # (B,3,H,W)
@@ -200,9 +223,26 @@ class PICMDR(nn.Module):
             img_t1, uv_proj, mode="bilinear", padding_mode="border", align_corners=True
         )  # (B, C, H, W)
 
-        # Per-pixel photometric error
+        # Valid-pixel set V_t. A pixel contributes to the residual only if its
+        # reprojection lands inside the image and in front of the camera. Border
+        # padding otherwise silently substitutes edge pixels for out-of-view
+        # content, which produces a residual that carries no depth information.
+        in_bounds = (uv_proj.abs() <= 1.0).all(dim=-1)  # (B,H,W)
+        in_front = pts3d_t[:, 2] > 0.0  # (B,H,W)
+        valid = (in_bounds & in_front).unsqueeze(1).float()  # (B,1,H,W)
+
+        # Per-pixel photometric residual: the L1 norm over colour channels of
+        # Eq. (27), zeroed outside V_t so excluded pixels contribute nothing.
         err = (img_t - img_sampled).abs().mean(dim=1, keepdim=True)  # (B,1,H,W)
-        L_repr = err.mean()
+        err = err * valid
+
+        # L_reproj is the SUM of SQUARED residuals over V_t, per Eq. (30).
+        # The sum is taken per sample and averaged over the batch so that the
+        # loss does not scale with batch size; within a sample it is the
+        # unnormalised sum the paper specifies. Because each pixel's depth
+        # affects only its own residual, this leaves the per-pixel gradient
+        # local: dL/dD(p) = 2*eps(p)*d eps(p)/dD(p).
+        L_repr = (err**2).sum(dim=[1, 2, 3]).mean()
         return L_repr, err
 
     def forward(
@@ -270,7 +310,7 @@ class PICMDR(nn.Module):
                         D_refined, img_t, img_t1, T
                     )
                 else:
-                    # Inference-time refinement (Eq. 30): optimize the depth map
+                    # Inference-time refinement (Eq. 31): optimize the depth map
                     # values only, no gradient to network parameters.
                     D_refined = D_t.detach().clone().requires_grad_(True)
                     for _ in range(self.n_iter):
@@ -305,7 +345,7 @@ class PICMDR(nn.Module):
         # Step 4: Ambiguous ratio  (Eq. 34)
         amb_ratio = (C_t < self.tau_c).float().mean(dim=[1, 2, 3])  # (B,)
 
-        # Step 5: Confidence-weighted depth descriptor  d_t = Pool(D~_t ⊙ C_t)  (Eq. 39)
+        # Step 5: Confidence-weighted depth descriptor  z^D_t = Pool(D~_t ⊙ C_t)  (Eq. 38)
         depth_conf = D_refined * C_t  # (B, 1, H, W)
         d_t = self.desc_head(depth_conf)  # (B, depth_dim)
 

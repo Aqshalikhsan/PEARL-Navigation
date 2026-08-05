@@ -2,10 +2,19 @@
 HAA-UQ — Hierarchical Aliasing-Aware Attention with Uncertainty Quantification.
 
 Implements Algorithm 1 from the paper:
-  - Aliasing intensity modeling: U_i = 1/(N-1) * sum_j I(S_ij > tau)
-  - Modified attention: A~_ij = Softmax(Q_i K_j^T / sqrt(d) - mu*U_i - mu*U_j)
-  - Hierarchical multi-scale fusion: Z_t = sum_l alpha_l * Z^(l)
-  - Uncertainty output: sigma_t = MLP(U)
+  - Token similarity:   S_ij = (x_i . x_j)/(||x_i|| ||x_j||)          Eq. (13)
+  - Aliasing intensity: U_i  = 1/(N-1) * sum_{j != i} I(S_ij > tau)   Eq. (14)
+    counted over the N non-class tokens only, per Algorithm 1.
+  - Modified attention: A~_ij = Softmax_j(Q_i K_j^T/sqrt(d_h)
+                                          - mu*(U_i + U_j))          Eq. (15)
+    The scale is sqrt(d_h) with d_h = d/H, since the score is formed
+    per head. Note that the query term -mu*U_i is constant across j and
+    therefore cancels under the row-wise Softmax (Eq. 16): attention-level
+    modulation is governed by key-token ambiguity U_j. U_i is not redundant,
+    it is what the uncertainty head aggregates into sigma_t.
+  - Scale fusion:       Z_t = sum_l alpha_l * Z^(l), sum_l alpha_l = 1  Eq. (19)
+  - Uncertainty output: sigma_t = MLP(U),
+                        U = [U-bar^1, ..., U-bar^L]^T                  Eq. (20)
 """
 
 import torch
@@ -18,7 +27,7 @@ from einops import rearrange, repeat
 class AliasingAwareAttention(nn.Module):
     """
     Single-scale aliasing-aware multi-head self-attention.
-    Implements Eq. 17: A~_ij = Softmax(Q_i K_j^T/sqrt(d) - mu*(U_i + U_j))
+    Implements Eq. (15): A~_ij = Softmax_j(Q_i K_j^T/sqrt(d_h) - mu*(U_i + U_j))
     """
 
     def __init__(
@@ -28,14 +37,17 @@ class AliasingAwareAttention(nn.Module):
         similarity_threshold: float = 0.85,
         uncertainty_influence: float = 0.3,
         dropout: float = 0.0,
+        has_cls_token: bool = True,
     ):
         super().__init__()
         assert embed_dim % num_heads == 0
         self.num_heads = num_heads
         self.head_dim = embed_dim // num_heads
+        # d_h = d / H, so this is 1/sqrt(d_h) as in Eq. (15)
         self.scale = self.head_dim**-0.5
         self.tau = similarity_threshold
         self.mu = uncertainty_influence
+        self.has_cls_token = has_cls_token
 
         self.to_qkv = nn.Linear(embed_dim, embed_dim * 3, bias=False)
         self.proj = nn.Linear(embed_dim, embed_dim)
@@ -43,23 +55,37 @@ class AliasingAwareAttention(nn.Module):
 
     def _compute_aliasing_intensity(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Compute per-token aliasing intensity U_i (Eq. 15).
+        Per-token aliasing intensity U_i, Eqs. (13)-(14).
+
+        Algorithm 1 counts similar tokens among the N *non-class* tokens and
+        normalises by (N-1). The class token is a learned summary slot, not a
+        patch of the scene, so it is excluded from both the count and the
+        normaliser and is assigned U = 0; it still receives attention through
+        the key term of the other tokens.
+
         Args:
-            x: (B, N, D) token embeddings
+            x: (B, N_total, D) token embeddings; index 0 is the class token
+               when has_cls_token is set.
         Returns:
-            U: (B, N) aliasing intensity in [0,1]
+            U: (B, N_total) aliasing intensity in [0,1]
         """
-        # Cosine similarity matrix S_ij = (x_i · x_j) / (||x_i|| ||x_j||)
-        x_norm = F.normalize(x, dim=-1)  # (B, N, D)
+        patches = x[:, 1:] if self.has_cls_token else x  # (B, N, D)
+        N = patches.size(1)
+
+        # Cosine similarity S_ij = (x_i · x_j) / (||x_i|| ||x_j||)   Eq. (13)
+        x_norm = F.normalize(patches, dim=-1)
         S = torch.bmm(x_norm, x_norm.transpose(1, 2))  # (B, N, N)
 
-        # Remove diagonal (self-similarity)
-        N = x.size(1)
+        # Drop the diagonal: Eq. (14) sums over j != i
         mask = torch.eye(N, device=x.device, dtype=torch.bool).unsqueeze(0)
         S = S.masked_fill(mask, 0.0)
 
-        # Count tokens above threshold, normalize by (N-1)
-        U = (S > self.tau).float().sum(dim=-1) / (N - 1 + 1e-8)  # (B, N)
+        # U_i = n_i / (N - 1)                                        Eq. (14)
+        U = (S > self.tau).float().sum(dim=-1) / max(N - 1, 1)  # (B, N)
+
+        if self.has_cls_token:
+            cls_u = U.new_zeros(U.size(0), 1)
+            U = torch.cat([cls_u, U], dim=1)  # (B, N+1)
         return U
 
     def forward(self, x: torch.Tensor):
@@ -112,11 +138,17 @@ class TransformerBlock(nn.Module):
         similarity_threshold: float = 0.85,
         uncertainty_influence: float = 0.3,
         dropout: float = 0.1,
+        has_cls_token: bool = True,
     ):
         super().__init__()
         self.norm1 = nn.LayerNorm(embed_dim)
         self.attn = AliasingAwareAttention(
-            embed_dim, num_heads, similarity_threshold, uncertainty_influence, dropout
+            embed_dim,
+            num_heads,
+            similarity_threshold,
+            uncertainty_influence,
+            dropout,
+            has_cls_token=has_cls_token,
         )
         self.norm2 = nn.LayerNorm(embed_dim)
         mlp_dim = int(embed_dim * mlp_ratio)
@@ -172,6 +204,7 @@ class SingleScaleHAAUQ(nn.Module):
                     similarity_threshold,
                     uncertainty_influence,
                     dropout,
+                    has_cls_token=True,
                 )
                 for _ in range(num_layers)
             ]
@@ -244,7 +277,7 @@ class HAAUQ(nn.Module):
         similarity_threshold: float = 0.85,
         uncertainty_influence: float = 0.3,
         uncertainty_head_hidden: int = 128,
-        num_classes: int = 2,
+        num_classes: int = 3,
         dropout: float = 0.1,
     ):
         super().__init__()
@@ -267,10 +300,11 @@ class HAAUQ(nn.Module):
             ]
         )
 
-        # Learned scale fusion weights alpha_l (Eq. 20-21)
+        # Learned scale fusion weights alpha_l, softmaxed so sum_l alpha_l = 1
+        # as required by Eq. (19).
         self.scale_weights = nn.Parameter(torch.ones(num_scales) / num_scales)
 
-        # Uncertainty head: sigma_t = MLP(U)  (Eq. 22).
+        # Uncertainty head: sigma_t = MLP(U)  (Eq. 20).
         # Input is the per-scale aliasing-intensity vector U (one entry per
         # scale), so sigma_t preserves the hierarchical aliasing structure
         # rather than being driven by a single collapsed scalar.
@@ -308,7 +342,9 @@ class HAAUQ(nn.Module):
             else:
                 Z_fused = Z_fused + alpha[l] * Z_l
 
-        # Per-scale aliasing intensities form the uncertainty input U (Eq. 22).
+        # Per-scale mean aliasing intensities form U = [U-bar^1..U-bar^L]^T,
+        # the fixed-width input of the uncertainty head (Eq. 20).  Downstream
+        # consumers take the mean magnitude sigma-bar_t of Eq. (21).
         U_feat = torch.cat(U_scale_list, dim=-1)  # (B, num_scales_used)
         if U_feat.size(-1) < self.num_scales:
             pad = U_feat.new_zeros(U_feat.size(0), self.num_scales - U_feat.size(-1))
