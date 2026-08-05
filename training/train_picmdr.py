@@ -211,7 +211,16 @@ def train(cfg_path: str):
                     else torch.tensor(0.0, device=device)
                 )
 
-                loss = w_repr * L_reproj + w_smth * L_smooth + L_gt
+                # L_reproj follows Eq. (30) of the paper: an unnormalised sum of
+                # squared residuals over V_t. That is the objective the inner
+                # refinement of Eq. (31) descends, and it must stay unnormalised
+                # there. For this outer multi-term loss it is divided by the
+                # pixel count, so that w_repr remains comparable with the other
+                # weights and independent of input resolution; without this the
+                # summed term is orders of magnitude larger than L_gt and
+                # L_smooth and would be the only term actually optimised.
+                n_pix = float(img_t.shape[-1] * img_t.shape[-2])
+                loss = w_repr * (L_reproj / n_pix) + w_smth * L_smooth + L_gt
                 loss.backward()
                 nn.utils.clip_grad_norm_(picmdr.parameters(), 1.0)
                 opt.step()

@@ -2,8 +2,12 @@
 PGET — Perception-Guided Episode Truncation.
 
 Implements Algorithm 5 from the paper:
-  Psi_t = A_t + beta_h * delta_h_t
-  if Psi_t > tau_cut for K consecutive steps → terminate episode
+  Psi_t = A_t + beta_h * delta_h_t                        Eq. (63)
+  if Psi_t > tau_cut for K consecutive steps → truncate    Eq. (64)
+  effective horizon T' = min(T, t_cut)                     Eq. (65)
+
+A truncation here is a TIME-LIMIT truncation, not an environment terminal:
+the caller must still bootstrap V(s_{T'}) (done = 0). See train_ppo.py.
 """
 
 
@@ -41,7 +45,7 @@ class PGETMonitor:
         if not self.enabled:
             return False
 
-        Psi_t = A_t + self.beta_h * float(delta_h)  # Eq. 87
+        Psi_t = A_t + self.beta_h * float(delta_h)  # Eq. (63)
 
         if Psi_t > self.tau_cut:
             self._counter += 1

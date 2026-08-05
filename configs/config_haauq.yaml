@@ -12,7 +12,7 @@ model:
   mlp_ratio: 4.0
   dropout: 0.1
   num_scales: 3                     # L: hierarchical scale levels
-  num_classes: 2                    # oil palm vs background (adapt as needed)
+  num_classes: 3                    # aliasing grade: low / medium / high (paper Table 6)
 
   # HAA-UQ specific
   similarity_threshold: 0.85        # tau: cosine similarity threshold for aliasing

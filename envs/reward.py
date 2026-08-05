@@ -1,5 +1,5 @@
 """
-Reward Function — implements the full R_t from the paper (Eq. 65-78).
+Reward Function — implements the full R_t from the paper (Sec. IV-E).
 
 R_t = R_progress + R_safety + R_align + R_smooth + R_uncertainty + R_collision
 """
@@ -30,27 +30,27 @@ class RewardCalculator:
     # ── Individual components ────────────────────────────────────────────
 
     def progress(self, d_prev: float, d_curr: float) -> float:
-        """R_progress = lambda_p * (d_{t-1} - d_t)  (Eq. 66)"""
+        """R_progress = lambda_p * (d_{t-1} - d_t), with d_t of Eq. (52)."""
         return self.lambda_p * (d_prev - d_curr)
 
     def collision(self, d_min: float) -> float:
-        """R_collision = -lambda_c if d_min <= d_c else 0  (Eq. 67)"""
+        """R_collision = -lambda_c if d_min <= d_c else 0."""
         return -self.lambda_c if d_min <= self.d_c else 0.0
 
     def safety(self, d_min: float) -> float:
-        """R_safety = lambda_s * tanh((d_min - d_s) / sigma_s)  (Eq. 68)"""
+        """R_safety = lambda_s * tanh((d_min - d_s) / sigma_s)."""
         return self.lambda_s * np.tanh((d_min - self.d_s) / self.sigma_s)
 
     def alignment(self, heading: float, row_dir: float) -> float:
-        """R_align = lambda_a * cos(theta_t - theta_r)  (Eq. 74)"""
+        """R_align = lambda_a * cos(theta_t - theta_r), theta_r from Eq. (56)."""
         return self.lambda_a * np.cos(heading - row_dir)
 
     def smoothness(self, omega_t: float, omega_prev: float) -> float:
-        """R_smooth = -lambda_omega * (omega_t - omega_{t-1})^2  (Eq. 75)"""
+        """R_smooth = -lambda_omega * (omega_t - omega_{t-1})^2."""
         return -self.lambda_omega * (omega_t - omega_prev) ** 2
 
     def uncertainty_reg(self, A_t: float, action_norm: float) -> float:
-        """R_uncertainty = -lambda_u * A_t * ||a_t||  (Eq. 77)"""
+        """R_uncertainty = -lambda_u * A_t * ||a_t||, A_t of Eq. (42)."""
         return -self.lambda_u * A_t * action_norm
 
     # ── Composite reward ─────────────────────────────────────────────────

@@ -1,11 +1,14 @@
 """
 LPC — Learned Perceptual Curriculum.
 
-Implements Eqs. 47-51 from the paper:
-  A_t   = E[sigma_t] + lambda_d * (1 - C-bar_t)
-  A-bar = (1/T) * sum_t A_t
+Implements Eqs. (42)-(44) from the paper:
+  A_t   = sigma-bar_t + lambda_d * (1 - C-bar_t)          Eq. (42)
+          where sigma-bar_t = (1/d) sum_k |sigma_{t,k}|, Eq. (21)
+  A-bar = (1/T') * sum_{t=1..T'} A_t                      Eq. (43)
+          T' is the rollout horizon, which PGET sets: the curriculum
+          statistic is averaged over exactly the horizon PGET produces.
   kappa_{k+1} = kappa_k + alpha  if A-bar < tau_low
-              = kappa_k - alpha  if A-bar > tau_high
+              = kappa_k - alpha  if A-bar > tau_high      Eq. (44)
 """
 
 import numpy as np
@@ -32,9 +35,10 @@ class LPCScheduler:
 
     def compute_ambiguity(self, sigma_t_mean: float, C_bar: float) -> float:
         """
-        Compute instantaneous ambiguity A_t  (Eq. 47).
+        Compute instantaneous ambiguity A_t  (Eq. 42).
         Args:
-            sigma_t_mean: scalar — mean of sigma_t vector (aliasing uncertainty)
+            sigma_t_mean: scalar — sigma-bar_t of Eq. (21), the mean
+                          magnitude of the sigma_t vector
             C_bar:        scalar — global depth confidence in [0,1]
         Returns:
             A_t: float
@@ -53,7 +57,9 @@ class LPCScheduler:
         if not self.enabled or len(self._history) == 0:
             return self.kappa
 
-        A_bar = float(np.mean(self._history))  # Eq. 48
+        # Mean over the steps actually recorded, i.e. over T' rather than
+        # the nominal horizon T when PGET truncated the rollout.
+        A_bar = float(np.mean(self._history))  # Eq. (43)
         self._history.clear()
 
         if A_bar < self.tau_low:
