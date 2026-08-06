@@ -45,6 +45,15 @@ class AirSimEnv(gym.Env):
         self.img_w = a_cfg.get("camera", {}).get("width", 640)
         self.img_h = a_cfg.get("camera", {}).get("height", 480)
         self.cam = a_cfg.get("camera", {}).get("name", "front_center")
+        self.fov_rad = math.radians(
+            a_cfg.get("camera", {}).get("fov_degrees", 90.0)
+        )
+        # Row-direction estimator: number of vertical sectors the depth image is
+        # split into, and the smoothing factor of the circular moving average.
+        row_cfg = a_cfg.get("row_direction", {})
+        self.row_sectors = int(row_cfg.get("sectors", 16))
+        self.row_dir_alpha = float(row_cfg.get("alpha", 0.1))
+        self.row_dir_every = int(row_cfg.get("update_every", 5))
         self.vehicle = a_cfg.get("connection", {}).get("vehicle_name", "PearNav_Drone")
 
         # Flight params
@@ -163,6 +172,12 @@ class AirSimEnv(gym.Env):
         heading = self._get_heading()
         d_curr = np.linalg.norm(pos[:2] - self.goal_pos[:2])
 
+        # theta_r is the dominant row direction of the plantation. It is not
+        # supplied by the simulator: it is estimated from the depth image, at a
+        # reduced rate since the layout is static and the estimate is smoothed.
+        if self.row_dir_every > 0 and self._step_count % self.row_dir_every == 0:
+            self._row_dir = self._estimate_row_direction(heading)
+
         reward_dict = self.reward_fn.compute(
             d_prev=self._prev_dist,
             d_curr=d_curr,
@@ -195,6 +210,13 @@ class AirSimEnv(gym.Env):
             "d_goal": d_curr,
             "d_min": d_min,
             "step": self._step_count,
+            # Planar position, exposed so that evaluation can measure trajectory
+            # deviation and RMSE in metres against the reference path rather than
+            # inferring them from the scalar distance-to-goal.
+            "pos": np.asarray(pos[:2], dtype=np.float32).copy(),
+            "start": np.asarray(self.start_pos[:2], dtype=np.float32).copy(),
+            "goal": np.asarray(self.goal_pos[:2], dtype=np.float32).copy(),
+            "row_dir": float(self._row_dir),
         }
         return obs, reward, done, truncated, info
 
@@ -207,6 +229,59 @@ class AirSimEnv(gym.Env):
             self.client.enableApiControl(False, self.vehicle)
 
     # ── Internal helpers ─────────────────────────────────────────────────
+
+    def _estimate_row_direction(self, heading: float) -> float:
+        """
+        Estimate the dominant plantation row direction theta_r from perception.
+
+        Plantation rows form free-space corridors, so the bearing along which the
+        camera sees furthest is taken as the row axis. The depth image is divided
+        into vertical sectors spanning the horizontal field of view; the sector
+        with the largest median depth gives the row bearing relative to the
+        camera, which is added to the current heading to obtain a world-frame
+        direction. The estimate is smoothed with a circular moving average,
+        because the row layout is static while individual depth frames are noisy.
+
+        Returns the previous estimate unchanged when no usable depth is available.
+        """
+        _, depth = self._get_obs_and_depth()
+        if depth is None:
+            return self._row_dir
+
+        depth = np.asarray(depth, dtype=np.float32)
+        if depth.ndim != 2 or depth.size == 0:
+            return self._row_dir
+
+        # Horizontal band around the optical axis: rows are seen ahead, not in
+        # the sky above nor immediately below the airframe.
+        h = depth.shape[0]
+        band = depth[int(0.4 * h) : int(0.8 * h), :]
+        if band.size == 0:
+            return self._row_dir
+
+        n = max(2, self.row_sectors)
+        edges = np.linspace(0, band.shape[1], n + 1, dtype=int)
+        medians = np.full(n, -np.inf, dtype=np.float32)
+        for s in range(n):
+            sector = band[:, edges[s] : edges[s + 1]]
+            sector = sector[np.isfinite(sector) & (sector > 0.0)]
+            if sector.size:
+                medians[s] = float(np.median(sector))
+        if not np.isfinite(medians).any():
+            return self._row_dir
+
+        # Bearing of the widest-open sector, measured from the optical axis.
+        best = int(np.argmax(medians))
+        offset = (best + 0.5) / n - 0.5  # in [-0.5, 0.5]
+        measured = heading + offset * self.fov_rad
+
+        # Circular exponential moving average.
+        a = self.row_dir_alpha
+        sin_c = (1.0 - a) * math.sin(self._row_dir) + a * math.sin(measured)
+        cos_c = (1.0 - a) * math.cos(self._row_dir) + a * math.cos(measured)
+        if sin_c == 0.0 and cos_c == 0.0:
+            return self._row_dir
+        return math.atan2(sin_c, cos_c)
 
     def _get_obs(self) -> np.ndarray:
         """Capture monocular RGB frame (H, W, 3) uint8."""

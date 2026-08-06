@@ -23,6 +23,36 @@ from perception.picmdr import PICMDR
 from policy.ppo_agent import PEARLNavAgent
 
 
+def _path_errors(trajectory, start, goal) -> np.ndarray:
+    """
+    Perpendicular distance, in metres, of each flown position from the reference
+    path. The reference is the straight segment from start to goal, which is the
+    shortest admissible route for the free-navigation mission.
+
+    Returns an empty array when the trajectory or the endpoints are unavailable,
+    or when start and goal coincide.
+    """
+    if not trajectory or start is None or goal is None:
+        return np.empty(0)
+
+    pts = np.asarray(trajectory, dtype=np.float64)
+    if pts.ndim != 2 or pts.shape[0] == 0:
+        return np.empty(0)
+
+    p0 = np.asarray(start, dtype=np.float64)[:2]
+    p1 = np.asarray(goal, dtype=np.float64)[:2]
+    axis = p1 - p0
+    length = np.linalg.norm(axis)
+    if length < 1e-6:
+        return np.empty(0)
+
+    unit = axis / length
+    rel = pts[:, :2] - p0
+    along = rel @ unit                      # projection onto the path
+    perp = rel - np.outer(along, unit)      # component across the path
+    return np.linalg.norm(perp, axis=1)
+
+
 def preprocess_obs(obs, device):
     t = torch.from_numpy(obs).permute(2, 0, 1).float() / 255.0
     mean = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
@@ -58,6 +88,7 @@ def evaluate(cfg_path: str, ckpt_path: str, n_episodes: int = 100):
         "success": [],
         "collision": [],
         "deviation": [],
+        "rmse": [],
         "steps": [],
         "reward": [],
     }
@@ -79,7 +110,8 @@ def evaluate(cfg_path: str, ckpt_path: str, n_episodes: int = 100):
             action_np = action.squeeze(0).cpu().numpy()
             obs, reward, done, truncated, info = env.step(action_np)
             ep_reward += reward
-            trajectory.append(info.get("d_goal", 0.0))
+            if "pos" in info:
+                trajectory.append(np.asarray(info["pos"], dtype=np.float64))
             prev_act = action.detach()
             done = done or truncated
 
@@ -88,15 +120,26 @@ def evaluate(cfg_path: str, ckpt_path: str, n_episodes: int = 100):
         results["steps"].append(info.get("step", 0))
         results["reward"].append(ep_reward)
 
-        # Trajectory deviation: std of distance-to-goal (proxy for smoothness)
-        if len(trajectory) > 1:
-            results["deviation"].append(float(np.std(np.diff(trajectory))))
+        # Trajectory error against the reference path. The reference is the
+        # straight segment from start to goal; the per-step error is the
+        # perpendicular distance of the flown position from that segment, in
+        # metres. Trajectory Deviation is its mean, RMSE its root-mean-square.
+        errs = _path_errors(
+            trajectory,
+            info.get("start"),
+            info.get("goal"),
+        )
+        if errs.size:
+            results["deviation"].append(float(np.mean(errs)))
+            results["rmse"].append(float(np.sqrt(np.mean(errs**2))))
         else:
             results["deviation"].append(0.0)
+            results["rmse"].append(0.0)
 
     sr = np.mean(results["success"]) * 100
     cr = np.mean(results["collision"]) * 100
     dev = np.mean(results["deviation"])
+    rmse = np.mean(results["rmse"])
     steps = np.mean(results["steps"])
     rew = np.mean(results["reward"])
 
@@ -106,13 +149,19 @@ def evaluate(cfg_path: str, ckpt_path: str, n_episodes: int = 100):
     print(f"{'='*55}")
     print(f"  Success Rate      : {sr:.1f}%")
     print(f"  Collision Rate    : {cr:.1f}%")
-    print(f"  Traj Deviation    : {dev:.4f}")
+    print(f"  Traj Deviation    : {dev:.3f} m")
+    print(f"  Traj RMSE         : {rmse:.3f} m")
     print(f"  Avg Steps         : {steps:.1f}")
     print(f"  Avg Episode Reward: {rew:.1f}")
     print(f"{'='*55}\n")
 
     env.close()
-    return {"success_rate": sr, "collision_rate": cr, "deviation": dev}
+    return {
+        "success_rate": sr,
+        "collision_rate": cr,
+        "deviation": dev,
+        "rmse": rmse,
+    }
 
 
 if __name__ == "__main__":
