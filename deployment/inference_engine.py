@@ -45,6 +45,11 @@ class InferenceEngine:
         self._prev_action = torch.zeros(1, 2, device=self.device)
         self._prev_action_np = np.zeros(2)
         self._step_count = 0
+        # Previous frame, kept so that PI-CMDR receives a genuine second view at
+        # deployment. Without it the module falls back to its no-refinement branch
+        # and the confidence map degenerates to C_t = 1 everywhere, which disables
+        # the confidence-aware depth pathway described in the paper.
+        self._prev_obs = None
 
         # Pre-build image transform
         self._transform = transforms.Compose(
@@ -95,10 +100,22 @@ class InferenceEngine:
         t0 = time.perf_counter()
         obs_t = self.preprocess(frame)
 
+        # PI-CMDR needs a second view of the scene to form the reprojection
+        # residual. At deployment the future frame does not exist, so the causally
+        # available pair is (current, previous). The reprojection therefore has to
+        # map the current camera back onto the previous one, which is the inverse
+        # of the motion that was just commanded — approximated here by negating the
+        # previous action over one control interval.
+        obs_prev = self._prev_obs
+        action_to_prev = (
+            -self._prev_action if obs_prev is not None else self._prev_action
+        )
+
         # Full perception → latent state → action
         action_t, log_prob, value, hidden_new, extras = self.agent.act(
             obs_t,
-            action_prev=self._prev_action,
+            obs_next=obs_prev,
+            action_prev=action_to_prev,
             hidden=self._hidden,
             deterministic=deterministic,
         )
@@ -106,6 +123,7 @@ class InferenceEngine:
         # Update state
         self._hidden = hidden_new
         self._prev_action = action_t.detach()
+        self._prev_obs = obs_t
         self._step_count += 1
 
         # Extract perception signals

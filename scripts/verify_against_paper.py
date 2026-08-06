@@ -155,18 +155,18 @@ def test_lpc():
     check("Eq.(44) kappa is clamped to kappa_max", lpc.step() == 1.0)
 
 
-# --------------------------------------------------------------- Eq. (63)-(65)
+# --------------------------------------------------------------- Eq. (64)-(66)
 def test_pget():
     m = PGETMonitor({"pget": {}})
     check("Table 1: beta_h = 0.1", m.beta_h == 0.1)
     check("Table 1: tau_cut = 0.8", m.tau_cut == 0.8)
     check("Table 1: K = 5", m.K == 5)
 
-    # Eq. (63)-(64): K consecutive exceedances are required
+    # Eq. (66): K consecutive exceedances are required
     m.reset()
     fired = [m.step(A_t=1.0, delta_h=0.0) for _ in range(4)]
-    check("Eq.(64) fewer than K exceedances do not truncate", not any(fired))
-    check("Eq.(64) the K-th consecutive exceedance truncates",
+    check("Eq.(66) fewer than K exceedances do not truncate", not any(fired))
+    check("Eq.(66) the K-th consecutive exceedance truncates",
           m.step(A_t=1.0, delta_h=0.0))
 
     # a single dip resets the run
@@ -174,16 +174,16 @@ def test_pget():
     for _ in range(4):
         m.step(A_t=1.0, delta_h=0.0)
     m.step(A_t=0.0, delta_h=0.0)
-    check("Eq.(64) the counter resets on a dip below tau_cut",
+    check("Eq.(66) the counter resets on a dip below tau_cut",
           m.get_counter() == 0)
 
-    # Eq. (63): belief drift enters with weight beta_h
+    # Eq. (65): belief drift enters with weight beta_h
     m.reset()
-    check("Eq.(63) Psi_t = A_t + beta_h * dh crosses only with the drift term",
+    check("Eq.(65) Psi_t = A_t + beta_h * dh crosses only with the drift term",
           (not m.step(A_t=0.75, delta_h=0.0)) and m.get_counter() == 0)
     m.reset()
     m.step(A_t=0.75, delta_h=1.0)             # 0.75 + 0.1 = 0.85 > 0.8
-    check("Eq.(63) drift term contributes to the score", m.get_counter() == 1)
+    check("Eq.(65) drift term contributes to the score", m.get_counter() == 1)
 
 
 # --------------------------------------------------------------- Sec. IV-E
