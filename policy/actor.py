@@ -1,5 +1,5 @@
 """
-Actor Network — Gaussian policy pi_theta(a_t | s_t).
+Actor Network: Gaussian policy pi_theta(a_t | s_t).
 Implements Eq. 60-61: a_t ~ N(mu_theta(s_t), Sigma_theta)
 """
 
@@ -56,10 +56,10 @@ class Actor(nn.Module):
     def forward(self, s_t: torch.Tensor):
         """
         Args:
-            s_t: (B, latent_dim) — unified latent state
+            s_t: (B, latent_dim), unified latent state
         Returns:
-            mean:    (B, action_dim) — scaled action mean
-            log_std: (B, action_dim) — clamped log std
+            mean:    (B, action_dim), scaled action mean
+            log_std: (B, action_dim), clamped log std
         """
         feat = self.net(s_t)
         mean = torch.tanh(self.mean_head(feat)) * self.action_scale

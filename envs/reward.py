@@ -1,5 +1,5 @@
 """
-Reward Function — implements the full R_t from the paper (Sec. IV-E).
+Reward Function, implements the full R_t from the paper (Sec. IV-E).
 
 R_t = R_progress + R_safety + R_align + R_smooth + R_uncertainty + R_collision
 """

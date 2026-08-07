@@ -1,4 +1,4 @@
-# PEARL-Nav — GitHub Actions CI
+# PEARL-Nav: GitHub Actions CI
 
 This directory contains the test suite and GitHub Actions workflow used to verify all PEARL-Nav modules **without requiring AirSim, Unreal Engine 4.27, or physical hardware**.
 
@@ -41,7 +41,7 @@ pytest.ini                  ← Pytest configuration and custom markers
 | `test-integration`    | End-to-end pipeline testing using a mocked environment         |
 | `test-onnx-export`    | Export models to ONNX and validate inference with ONNX Runtime |
 | `validate-configs`    | Validate all `configs/*.yaml` files                            |
-| `ci-summary`          | Final gate — all previous jobs must pass                       |
+| `ci-summary`          | Final gate, all previous jobs must pass                       |
 
 ## Usage
 

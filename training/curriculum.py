@@ -1,5 +1,5 @@
 """
-LPC — Learned Perceptual Curriculum.
+LPC: Learned Perceptual Curriculum.
 
 Implements Eqs. (42)-(44) from the paper:
   A_t   = sigma-bar_t + lambda_d * (1 - C-bar_t)          Eq. (42)
@@ -37,9 +37,9 @@ class LPCScheduler:
         """
         Compute instantaneous ambiguity A_t  (Eq. 42).
         Args:
-            sigma_t_mean: scalar — sigma-bar_t of Eq. (21), the mean
+            sigma_t_mean: scalar, sigma-bar_t of Eq. (21), the mean
                           magnitude of the sigma_t vector
-            C_bar:        scalar — global depth confidence in [0,1]
+            C_bar:        scalar: global depth confidence in [0,1]
         Returns:
             A_t: float
         """

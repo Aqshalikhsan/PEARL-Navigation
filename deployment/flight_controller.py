@@ -1,5 +1,5 @@
 """
-Flight Controller Interface — converts PPO action to PPM signals via Arduino.
+Flight Controller Interface, converts PPO action to PPM signals via Arduino.
 
 Hardware path:
   Laptop → USB-UART → Arduino → PPM → ELRS TX trainer port → ELRS RX → iNav FC
@@ -17,7 +17,7 @@ try:
     SERIAL_AVAILABLE = True
 except ImportError:
     SERIAL_AVAILABLE = False
-    print("[FlightController] pyserial not installed — mock mode.")
+    print("[FlightController] pyserial not installed, mock mode.")
 
 
 class FlightController:
@@ -78,7 +78,7 @@ class FlightController:
             time.sleep(1.5)  # Arduino resets on serial connect
             print(f"[FlightController] Connected: {self.port} @ {self.baudrate} baud")
         except Exception as e:
-            print(f"[FlightController] Serial connect failed: {e} — mock mode.")
+            print(f"[FlightController] Serial connect failed: {e}, mock mode.")
             self._ser = None
 
     def close(self):
@@ -124,7 +124,7 @@ class FlightController:
         Convert PPO action [v_x, omega_z] to PPM channels and send.
 
         Args:
-            action:          (2,) — [v_x m/s, omega_z deg/s]
+            action:          (2,): [v_x m/s, omega_z deg/s]
             hover_throttle:  base throttle to maintain altitude
         """
         # EMA smoothing
@@ -181,7 +181,7 @@ class FlightController:
                 self._ser.flush()
             except Exception as e:
                 print(f"[FlightController] Serial write error: {e}")
-        # else: mock — silently drop
+        # else: mock, silently drop
 
     def get_channels(self) -> list:
         with self._lock:

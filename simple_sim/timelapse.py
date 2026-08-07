@@ -5,7 +5,7 @@ Loads the per-checkpoint policies saved during PPO training
 (simple_sim/results/ppo/policy_epN.pth), runs one episode with each, records the
 trajectory, and renders a pseudo-3D frame per checkpoint annotated with the
 episode and success rate. Frames are stitched into an MP4 (and a montage PNG) so
-you can watch how the actor's route evolves over training — from early wandering
+you can watch how the actor's route evolves over training, from early wandering
 to driving down the corridor.
 
 Run:

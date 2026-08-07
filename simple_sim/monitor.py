@@ -2,10 +2,10 @@
 CLI monitor / evaluator for the SimpleNavEnv sandbox.
 
 Runs the real PEARL-Nav inference pipeline (PEARLNavAgent + PI-CMDR) on
-SimpleNavEnv and surfaces the framework's characteristic signals — aliasing
+SimpleNavEnv and surfaces the framework's characteristic signals, aliasing
 uncertainty (sigma_t), depth confidence (C_bar), composite ambiguity A_t,
 belief drift (delta_h), the PGET truncation counter and the LPC difficulty
-kappa — so you can watch *why* the policy behaves as it does, not just where the
+kappa; so you can watch *why* the policy behaves as it does, not just where the
 drone goes.
 
 The same structure maps to real deployment: swap SimpleNavEnv for the live
@@ -134,7 +134,7 @@ def run_live(args, env, agent, cfg, device):
 
     hdr = ("step  d_goal   v     w     sigma  C_bar  A_t   dh     "
            "PGET   kappa   V      fps")
-    print(f"\nLive monitor — mission={args.mission}, backbone={args.backbone}")
+    print(f"\nLive monitor: mission={args.mission}, backbone={args.backbone}")
     print("-" * len(hdr))
     print(hdr)
     print("-" * len(hdr))
@@ -171,7 +171,7 @@ def run_live(args, env, agent, cfg, device):
 
 def run_eval(args, env, agent, cfg, device):
     rows = []
-    print(f"\nEvaluating {args.episodes} episodes — mission={args.mission} ...")
+    print(f"\nEvaluating {args.episodes} episodes, mission={args.mission} ...")
     for ep in range(args.episodes):
         lpc = LPCScheduler(cfg)
         pget = PGETMonitor(cfg)

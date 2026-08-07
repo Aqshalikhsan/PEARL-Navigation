@@ -13,7 +13,7 @@ import torch
 
 
 # ──────────────────────────────────────────────────────────
-# AirSim stub — prevents ImportError in CI (no AirSim binary)
+# AirSim stub, prevents ImportError in CI (no AirSim binary)
 # ──────────────────────────────────────────────────────────
 def _make_airsim_stub():
     airsim = types.ModuleType("airsim")

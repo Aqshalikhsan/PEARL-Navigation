@@ -1,13 +1,13 @@
 """
 Generate training datasets from SimpleNavEnv in the EXACT formats expected by
-the real PEARL-Nav training scripts — so train_haauq.py / train_picmdr.py can be
+the real PEARL-Nav training scripts; so train_haauq.py / train_picmdr.py can be
 run unchanged on sandbox data:
 
   PI-CMDR (DepthPairDataset):   <out>/picmdr/{rgb_t,rgb_t1,depth_gt}/NNNNNN.*  + actions.npy
   HAA-UQ  (OilPalmDataset):     <out>/haauq/sim/{train,val}/{class_0,class_1}/NNNNNN.png
 
 class_1 = an oil-palm trunk is directly ahead (within a forward cone), class_0
-otherwise — a synthetic but well-defined perception label.
+otherwise, a synthetic but well-defined perception label.
 
 Run:
     python simple_sim/generate_dataset.py --out simple_sim/data --frames 240

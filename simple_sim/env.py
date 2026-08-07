@@ -1,5 +1,5 @@
 """
-SimpleNavEnv — a lightweight, dependency-free oil-palm navigation simulator.
+SimpleNavEnv: a lightweight, dependency-free oil-palm navigation simulator.
 
 A pure NumPy 2D simulator that mirrors the AirSimEnv interface so the full
 PEARL-Nav pipeline (perception -> belief -> policy -> reward) can be exercised
@@ -14,7 +14,7 @@ experimental configuration:
   Missions         : basic_pollination (corridor), free_navigation (open),
                      complex (narrow, irregular)
 
-It is meant for smoke-testing, debugging, and CI — not for reproducing paper
+It is meant for smoke-testing, debugging, and CI, not for reproducing paper
 results, which require the high-fidelity AirSim environment.
 """
 
@@ -224,7 +224,7 @@ class SimpleNavEnv(gym.Env):
             )
 
         # Hard invisible side wall for the corridor: the drone CANNOT cross the
-        # lateral bound — its position is clamped (slides along the wall). No
+        # lateral bound, its position is clamped (slides along the wall). No
         # cross-and-reset; it must still go forward and dodge the obstacles.
         if self.mission == "corridor":
             self._clamp_to_corridor()
@@ -309,7 +309,7 @@ class SimpleNavEnv(gym.Env):
         n_obs = int(round(1 + level * 5))        # 1 .. 6 central obstacles
         self.corridor_obstacle_spacing = L / (n_obs + 1)
         # Episode length scales with corridor length so easy (short) levels end
-        # quickly — success is close, fewer wasted wandering steps.
+        # quickly: success is close, fewer wasted wandering steps.
         self.max_steps = int(L / (self.max_speed * self.dt) * 1.8)
         self._obstacles = self._build_obstacles()
 

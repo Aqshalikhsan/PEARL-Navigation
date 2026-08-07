@@ -1,5 +1,5 @@
 """
-Inference Engine — real-time perception → latent state → action pipeline.
+Inference Engine, real-time perception → latent state → action pipeline.
 
 Handles:
   - Frame preprocessing (numpy → normalized tensor)
@@ -92,10 +92,10 @@ class InferenceEngine:
         Returns:
             dict with:
               action_np   : (2,) [v_x m/s, omega_z deg/s]
-              A_t         : float — ambiguity score
-              C_bar       : float — depth confidence
-              sigma_mean  : float — aliasing uncertainty
-              inference_ms: float — inference latency
+              A_t         : float, ambiguity score
+              C_bar       : float, depth confidence
+              sigma_mean  : float, aliasing uncertainty
+              inference_ms: float, inference latency
         """
         t0 = time.perf_counter()
         obs_t = self.preprocess(frame)
@@ -104,7 +104,7 @@ class InferenceEngine:
         # residual. At deployment the future frame does not exist, so the causally
         # available pair is (current, previous). The reprojection therefore has to
         # map the current camera back onto the previous one, which is the inverse
-        # of the motion that was just commanded — approximated here by negating the
+        # of the motion that was just commanded, approximated here by negating the
         # previous action over one control interval.
         obs_prev = self._prev_obs
         action_to_prev = (

@@ -1,4 +1,4 @@
-"""Training logger — TensorBoard + console output."""
+"""Training logger: TensorBoard + console output."""
 
 import os
 import time
@@ -27,7 +27,7 @@ class TrainLogger:
         os.makedirs(log_dir, exist_ok=True)
         self.writer = SummaryWriter(log_dir) if TB_AVAILABLE else None
         if not TB_AVAILABLE:
-            print("[Logger] TensorBoard not available — console only.")
+            print("[Logger] TensorBoard not available, console only.")
 
     def record(self, key: str, value: float):
         """Buffer a scalar value."""

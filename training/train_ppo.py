@@ -311,7 +311,7 @@ def train(cfg_path: str):
             global_step += 1
 
             # PGET: perceptual truncation (a time-limit-style truncation,
-            # NOT a true terminal — so the value is still bootstrapped).
+            # NOT a true terminal; so the value is still bootstrapped).
             pget_trunc = pget.step(A_t, delta_h)
 
             # Distinguish a true terminal (goal reached / collision) from a

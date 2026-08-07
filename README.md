@@ -2,12 +2,12 @@
 
 A pure-NumPy 2D simulator (`SimpleNavEnv`) that runs the **exact same**
 PEARL-Nav modules **without AirSim / Unreal Engine 4.27**. Built for quick
-review, debugging, and CI — no GPU, no heavy dependencies, no complex setup.
+review, debugging, and CI; no GPU, no heavy dependencies, no complex setup.
 
 > For **industrial-grade** training and evaluation, swap in the full Unreal
 > Engine 4.27 + AirSim pipeline (see `deployment/` and the `env1.0` / `env2.0`
 > branches). The sandbox reuses the identical perception, policy, and training
-> code — only the environment backend changes.
+> code; only the environment backend changes.
 
 
 
@@ -21,11 +21,11 @@ review, debugging, and CI — no GPU, no heavy dependencies, no complex setup.
 </div>
 
 **Open (everything needed to understand and run the method):**
-- Full PEARL-Nav code — perception, policy, training (`perception/`, `policy/`, `training/`)
+- Full PEARL-Nav code: perception, policy, training (`perception/`, `policy/`, `training/`)
 - Pure-NumPy sandbox environment (`simple_sim/env.py`)
 - Reproducible inference demos (`simple_sim/demo.py`, `simple_sim/demo2.py`)
 - Unreal Engine 4.27 worlds on the `env1.0` and `env2.0` branches (Releases)
-- Sandbox demo policy — runs immediately on CPU (`simple_sim/results/ppo/best_policy.pth` via Git LFS)
+- Sandbox demo policy, runs immediately on CPU (`simple_sim/results/ppo/best_policy.pth` via Git LFS)
 
 ## Quick start
 

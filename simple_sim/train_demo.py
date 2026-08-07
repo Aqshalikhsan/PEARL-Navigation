@@ -1,8 +1,8 @@
 """
 End-to-end sandbox training demo on SimpleNavEnv.
 
-Runs the THREE real PEARL-Nav training stages — train_haauq, train_picmdr,
-train_ppo — unchanged, using data generated from SimpleNavEnv and the small demo
+Runs the THREE real PEARL-Nav training stages: train_haauq, train_picmdr,
+train_ppo: unchanged, using data generated from SimpleNavEnv and the small demo
 configs in simple_sim/configs/. Writes a compact metrics summary to
 simple_sim/results/summary.json.
 

@@ -1,5 +1,5 @@
 """
-AirSim Data Collection — captures (rgb_t, rgb_t+1, depth_gt, action) tuples
+AirSim Data Collection: captures (rgb_t, rgb_t+1, depth_gt, action) tuples
 for self-supervised PI-CMDR training.
 
 Run:
@@ -40,7 +40,7 @@ def collect(cfg_path: str, output_dir: str, n_frames: int):
     try:
         import airsim
     except ImportError:
-        print("[collect_data] airsim not installed — generating mock data.")
+        print("[collect_data] airsim not installed, generating mock data.")
         _generate_mock_data(output_dir, n_frames, H, W)
         return
 

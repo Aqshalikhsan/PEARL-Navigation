@@ -3,7 +3,7 @@ Analytic ground-truth depth renderer for SimpleNavEnv.
 
 Produces a (H, W) metric depth map geometrically consistent with the env's RGB
 render (same pinhole projection, same trunk/canopy billboards), so the sandbox
-can generate (rgb, depth_gt) pairs for the PI-CMDR Stage-2 training script —
+can generate (rgb, depth_gt) pairs for the PI-CMDR Stage-2 training script, 
 which expects real depth ground truth, exactly as the AirSim DepthPerspective
 sensor would provide.
 """

@@ -47,7 +47,7 @@ def evaluate(cfg_path: str, ckpt_path: str):
         if len(dataset) == 0:
             dataset = OilPalmDataset(root, split="val", transform=transform)
         if len(dataset) == 0:
-            print(f"  [{ds_name}] No test/val data found — skipping.")
+            print(f"  [{ds_name}] No test/val data found, skipping.")
             continue
 
         loader = DataLoader(dataset, batch_size=32, shuffle=False, num_workers=2)

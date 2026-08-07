@@ -5,7 +5,7 @@ and a montage PNG so you can actually watch the drone move through the obstacle
 field.
 
 Controllers:
-  greedy  (default) : go-to-goal with reactive obstacle avoidance (scripted) —
+  greedy  (default) : go-to-goal with reactive obstacle avoidance (scripted), 
                       gives a clear visual of navigating between trees.
   policy            : use the real PEARLNavAgent (optionally --checkpoint).
 
@@ -178,7 +178,7 @@ def _topdown(env, trail, lo, span, info):
     no_go = env.trunk_radius + d_coll
     for o in env._active_obstacles:
         c = _w2p(o, lo, span)
-        # faint canopy outline (above flight height — not a collision body)
+        # faint canopy outline (above flight height, not a collision body)
         cv2.circle(img, c, max(int(env.canopy_radius / span * MAP), 2), (170, 205, 170), 1)
         # solid no-go collision disc at flight altitude (trunk + safety)
         cv2.circle(img, c, max(int(no_go / span * MAP), 2), (70, 90, 200), -1)

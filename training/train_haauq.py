@@ -41,7 +41,7 @@ class OilPalmDataset(Dataset):
         self.samples = []
         split_dir = os.path.join(root, split)
         if not os.path.isdir(split_dir):
-            print(f"[Dataset] {split_dir} not found — using empty dataset.")
+            print(f"[Dataset] {split_dir} not found, using empty dataset.")
             return
         for label, cls in enumerate(sorted(os.listdir(split_dir))):
             cls_dir = os.path.join(split_dir, cls)

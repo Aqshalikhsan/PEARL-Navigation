@@ -204,7 +204,7 @@ class DeploymentSession:
 
                 # ── Safety check ──────────────────────────────────────
                 if not self.mav.is_safe():
-                    print("[Deploy] Safety check failed — aborting.")
+                    print("[Deploy] Safety check failed, aborting.")
                     break
 
                 telem = self.mav.get_telemetry()
@@ -322,7 +322,7 @@ def main():
     session = DeploymentSession(cfg)
 
     if args.dry_run:
-        print("[Deploy] Dry-run mode — preflight only.")
+        print("[Deploy] Dry-run mode, preflight only.")
         session.preflight_check()
         session._cleanup()
     else:

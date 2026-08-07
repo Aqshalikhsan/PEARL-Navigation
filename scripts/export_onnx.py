@@ -123,7 +123,7 @@ def export(ppo_ckpt: str, haauq_ckpt: str, output_dir: str):
                 onnx.checker.check_model(model)
                 print(f"  ✓ ONNX check passed: {fn}")
     except ImportError:
-        print("  [onnx] package not installed — skipping validation.")
+        print("  [onnx] package not installed, skipping validation.")
 
     print(f"\n[export_onnx] Done. Files in {output_dir}/")
 
