@@ -1,5 +1,5 @@
 """
-HAA-UQ — Hierarchical Aliasing-Aware Attention with Uncertainty Quantification.
+HAA-UQ: Hierarchical Aliasing-Aware Attention with Uncertainty Quantification.
 
 Implements Algorithm 1 from the paper:
   - Token similarity:   S_ij = (x_i . x_j)/(||x_i|| ||x_j||)          Eq. (13)
@@ -214,10 +214,10 @@ class SingleScaleHAAUQ(nn.Module):
     def forward(self, feat: torch.Tensor):
         """
         Args:
-            feat: (B, D, H, W) — CNN feature map at one scale
+            feat: (B, D, H, W), CNN feature map at one scale
         Returns:
-            Z:   (B, D)  — CLS token embedding
-            U:   (B, N)  — aliasing intensity from last block
+            Z:   (B, D), CLS token embedding
+            U:   (B, N), aliasing intensity from last block
         """
         B, D, H, W = feat.shape
         N = H * W
@@ -320,11 +320,11 @@ class HAAUQ(nn.Module):
     def forward(self, features: list):
         """
         Args:
-            features: list of (B, D, H_l, W_l)  — from CNNEncoder
+            features: list of (B, D, H_l, W_l), from CNNEncoder
         Returns:
-            Z_t:     (B, D)   — fused aliasing-aware embedding
-            sigma_t: (B, D)   — uncertainty vector
-            logits:  (B, C)   — classification logits (for training)
+            Z_t:     (B, D), fused aliasing-aware embedding
+            sigma_t: (B, D), uncertainty vector
+            logits:  (B, C), classification logits (for training)
         """
         alpha = F.softmax(self.scale_weights, dim=0)  # ensure sum=1
 

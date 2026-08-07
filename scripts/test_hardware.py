@@ -1,5 +1,5 @@
 """
-Pre-Flight Hardware Check — verifies all hardware components before deployment.
+Pre-Flight Hardware Check, verifies all hardware components before deployment.
 
 Checks:
   1. Video stream (VTX/VRX)
@@ -40,9 +40,9 @@ def check_video_stream(cfg: dict) -> bool:
     frame = stream.read(timeout=3.0)
     stream.stop()
     if frame is None:
-        print("     ✗ FAIL — no frame received")
+        print("     ✗ FAIL; no frame received")
         return False
-    print(f"     ✓ OK — frame shape {frame.shape}, dtype {frame.dtype}")
+    print(f"     ✓ OK: frame shape {frame.shape}, dtype {frame.dtype}")
     return True
 
 
@@ -59,10 +59,10 @@ def check_serial(cfg: dict) -> bool:
         ser.write(b"<1500,1500,1200,1500,1800>\n")
         ser.flush()
         ser.close()
-        print(f"     ✓ OK — {port} @ {baud} baud")
+        print(f"     ✓ OK, {port} @ {baud} baud")
         return True
     except Exception as e:
-        print(f"     ✗ FAIL — {e} (mock mode will be used)")
+        print(f"     ✗ FAIL, {e} (mock mode will be used)")
         return False  # non-fatal: mock mode
 
 
@@ -81,7 +81,7 @@ def check_mavlink(cfg: dict) -> bool:
     print(f"     Roll     : {telem.roll_deg:.1f}°")
     print(f"     Armed    : {telem.armed}")
     if not bat_ok:
-        print("     ✗ FAIL — battery too low")
+        print("     ✗ FAIL, battery too low")
         return False
     print("     ✓ OK")
     return True
@@ -92,11 +92,11 @@ def check_model(cfg: dict) -> bool:
     model_cfg = cfg.get("model", {})
     ckpt = model_cfg.get("policy_checkpoint", "checkpoints/ppo/best_policy.pth")
     if not os.path.exists(ckpt):
-        print(f"     ✗ FAIL — checkpoint not found: {ckpt}")
+        print(f"     ✗ FAIL, checkpoint not found: {ckpt}")
         return False
     ck = torch.load(ckpt, map_location="cpu")
     keys = len(ck.get("model", ck))
-    print(f"     ✓ OK — {ckpt} ({keys} parameter tensors)")
+    print(f"     ✓ OK, {ckpt} ({keys} parameter tensors)")
     return True
 
 
@@ -150,7 +150,7 @@ def check_inference(cfg: dict) -> bool:
         )
         return ok
     except Exception as e:
-        print(f"     ✗ FAIL — {e}")
+        print(f"     ✗ FAIL, {e}")
         return False
 
 
@@ -180,9 +180,9 @@ def run_checks(cfg_path: str):
 
     print("-" * 55)
     if all_pass:
-        print(" ✓ All checks passed — READY TO FLY")
+        print(" ✓ All checks passed, READY TO FLY")
     else:
-        print(" ✗ Some checks FAILED — do not arm")
+        print(" ✗ Some checks FAILED, do not arm")
     print("=" * 55 + "\n")
     return all_pass
 

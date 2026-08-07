@@ -1,5 +1,5 @@
 """
-Critic Network — state-value function V_phi(s_t).
+Critic Network, state-value function V_phi(s_t).
 Used for advantage estimation in PPO.
 """
 
@@ -34,6 +34,6 @@ class Critic(nn.Module):
         Args:
             s_t: (B, latent_dim)
         Returns:
-            value: (B,) — scalar value estimate
+            value: (B,), scalar value estimate
         """
         return self.net(s_t).squeeze(-1)

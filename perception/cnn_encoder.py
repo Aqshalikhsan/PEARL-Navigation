@@ -1,5 +1,5 @@
 """
-CNN Encoder — local spatial feature extractor with multi-scale pyramid.
+CNN Encoder, local spatial feature extractor with multi-scale pyramid.
 Backbone: ResNet-50 pretrained, outputs features at 3 spatial scales.
 """
 
@@ -14,7 +14,7 @@ class CNNEncoder(nn.Module):
     Multi-scale CNN feature extractor based on ResNet-50.
 
     Outputs feature maps at 3 scales for hierarchical processing in HAA-UQ.
-    F_t = CNN(o_t)  — per paper Section IV.B
+    F_t = CNN(o_t), per paper Section IV.B
     """
 
     def __init__(
@@ -61,7 +61,7 @@ class CNNEncoder(nn.Module):
     def forward(self, x: torch.Tensor):
         """
         Args:
-            x: (B, 3, H, W)  — monocular RGB frame
+            x: (B, 3, H, W), monocular RGB frame
         Returns:
             features: list of (B, embed_dim, H_l, W_l) at each scale l
         """

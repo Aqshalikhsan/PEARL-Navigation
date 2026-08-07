@@ -28,7 +28,7 @@ class DepthAnythingWrapper(nn.Module):
                 )
                 self._loaded = True
             except Exception:
-                print("[DepthAnythingWrapper] Hub load failed — using fallback CNN.")
+                print("[DepthAnythingWrapper] Hub load failed, using fallback CNN.")
                 self.model = self._build_fallback()
         else:
             self.model = self._build_fallback()

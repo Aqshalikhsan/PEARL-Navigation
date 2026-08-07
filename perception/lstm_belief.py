@@ -1,5 +1,5 @@
 """
-LSTM Belief Aggregator — temporal belief under partial observability.
+LSTM Belief Aggregator, temporal belief under partial observability.
 
 Implements Algorithm 3 (Spatio-Temporal pipeline) from the paper:
   h_t, c_t = LSTM(Z_t, h_{t-1}, c_{t-1})
@@ -69,20 +69,20 @@ class LSTMBelief(nn.Module):
     ):
         """
         Args:
-            Z_t:    (B, embed_dim)  — HAA-UQ spatial embedding
-            d_t:    (B, depth_dim)  — confidence-weighted depth descriptor
-            sigma_t:(B, embed_dim)  — uncertainty vector
-            hidden: (h, c) or None  — previous LSTM state
+            Z_t:    (B, embed_dim), HAA-UQ spatial embedding
+            d_t:    (B, depth_dim), confidence-weighted depth descriptor
+            sigma_t:(B, embed_dim), uncertainty vector
+            hidden: (h, c) or None, previous LSTM state
         Returns:
-            s_t:    (B, latent_dim) — unified latent state
-            hidden: (h_t, c_t)     — new LSTM state
-            delta_h:(B,)           — belief drift ||h_t - h_{t-1}||_2
+            s_t:    (B, latent_dim), unified latent state
+            hidden: (h_t, c_t), new LSTM state
+            delta_h:(B,), belief drift ||h_t - h_{t-1}||_2
         """
         B = Z_t.size(0)
         if hidden is None:
             hidden = self.init_hidden(B, Z_t.device)
 
-        h_prev = hidden[0][-1]  # (B, lstm_hidden) — last layer hidden
+        h_prev = hidden[0][-1]  # (B, lstm_hidden), last layer hidden
 
         # LSTM step: (B, 1, embed_dim) → (B, 1, lstm_hidden)
         Z_in = Z_t.unsqueeze(1)  # add seq dim

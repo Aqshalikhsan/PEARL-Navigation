@@ -1,5 +1,5 @@
 """
-MAVLink Telemetry Monitor — reads attitude, battery, flight status from iNav FC.
+MAVLink Telemetry Monitor: reads attitude, battery, flight status from iNav FC.
 
 Runs in background thread, exposes latest telemetry via get_telemetry().
 """
@@ -15,7 +15,7 @@ try:
     MAVLINK_AVAILABLE = True
 except ImportError:
     MAVLINK_AVAILABLE = False
-    print("[MAVLink] pymavlink not installed — mock telemetry.")
+    print("[MAVLink] pymavlink not installed, mock telemetry.")
 
 
 @dataclass
@@ -94,7 +94,7 @@ class MAVLinkTelemetry:
         self._start_time = time.time()
         self._thread = threading.Thread(target=self._listen_loop, daemon=True)
         self._thread.start()
-        print(f"[MAVLink] Started — {self.connection_str}")
+        print(f"[MAVLink] Started, {self.connection_str}")
 
     def stop(self):
         self._running = False
@@ -117,7 +117,7 @@ class MAVLinkTelemetry:
             return copy.copy(self._data)
 
     def is_safe(self) -> bool:
-        """Check basic safety conditions — call every inference step."""
+        """Check basic safety conditions, call every inference step."""
         d = self.get_telemetry()
         if d.battery_v < self.battery_min_v:
             print(f"[MAVLink] LOW BATTERY: {d.battery_v:.1f}V < {self.battery_min_v}V")

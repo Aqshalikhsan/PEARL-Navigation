@@ -1,5 +1,5 @@
 """
-PI-CMDR — Physics-Informed Cross-Modal Depth Refinement.
+PI-CMDR: Physics-Informed Cross-Modal Depth Refinement.
 
 Implements Algorithm 2 from the paper:
   1. D_t = DepthNet(o_t)                                          Eq. (23)
@@ -79,7 +79,7 @@ class DepthProjector(nn.Module):
         Args:
             pts3d: (B, 3, H, W)
         Returns:
-            uv: (B, H, W, 2)  — pixel coords in [-1,1] for grid_sample
+            uv: (B, H, W, 2): pixel coords in [-1,1] for grid_sample
         """
         X, Y, Z = pts3d[:, 0], pts3d[:, 1], pts3d[:, 2]
         Z_safe = Z.clamp(min=1e-3)
@@ -96,7 +96,7 @@ class DepthProjector(nn.Module):
         X~_{t+1} = T_{t→t+1} * X~_t   (Eq. 25)
         Args:
             pts3d: (B, 3, H, W)
-            T:     (B, 4, 4)  — SE3 transformation
+            T:     (B, 4, 4), SE3 transformation
         Returns:
             pts3d_transformed: (B, 3, H, W)
         """
@@ -124,7 +124,7 @@ class DepthConfidenceHead(nn.Module):
     def forward(self, depth_conf: torch.Tensor) -> torch.Tensor:
         """
         Args:
-            depth_conf: (B, 1, H, W) — D~_t ⊙ C_t confidence-weighted depth
+            depth_conf: (B, 1, H, W), D~_t ⊙ C_t confidence-weighted depth
         Returns:
             d_t: (B, output_dim)
         """
@@ -167,7 +167,7 @@ class PICMDR(nn.Module):
     def _pose_from_action(self, action: torch.Tensor, dt: float = 0.1) -> torch.Tensor:
         """
         Approximate SE3 transformation from planar drone action.
-        action: (B, 2) — [v_x, omega_z]
+        action: (B, 2): [v_x, omega_z]
         Returns T: (B, 4, 4)
         """
         B = action.size(0)
@@ -247,17 +247,17 @@ class PICMDR(nn.Module):
     ):
         """
         Args:
-            img_t:   (B, 3, H, W) — current frame
-            img_t1:  (B, 3, H, W) — next frame (None during eval/deploy)
-            action:  (B, 2)       — [v_x, omega_z] current action
-            dt:      float        — time step
+            img_t:   (B, 3, H, W), current frame
+            img_t1:  (B, 3, H, W), next frame (None during eval/deploy)
+            action:  (B, 2): [v_x, omega_z] current action
+            dt:      float, time step
         Returns:
-            D_refined:   (B, 1, H, W)  — physics-refined depth D~_t
-            C_t:         (B, 1, H, W)  — pixel-wise confidence map
-            C_bar:       (B,)          — global confidence scalar
-            amb_ratio:   (B,)          — ambiguous pixel ratio
-            d_t:         (B, depth_dim)— confidence-weighted descriptor
-            L_reproj:    scalar or 0   — reprojection loss (for training)
+            D_refined:   (B, 1, H, W), physics-refined depth D~_t
+            C_t:         (B, 1, H, W), pixel-wise confidence map
+            C_bar:       (B,), global confidence scalar
+            amb_ratio:   (B,), ambiguous pixel ratio
+            d_t:         (B, depth_dim), confidence-weighted descriptor
+            L_reproj:    scalar or 0, reprojection loss (for training)
         """
         # Step 1: Initial depth estimate
         D_t = self.depth_net(img_t)  # (B, 1, H, W)

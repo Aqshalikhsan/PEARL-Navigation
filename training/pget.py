@@ -1,5 +1,5 @@
 """
-PGET — Perception-Guided Episode Truncation.
+PGET: Perception-Guided Episode Truncation.
 
 Implements Algorithm 5 from the paper:
   Psi_t = A_t + beta_h * delta_h_t                        Eq. (63)
@@ -40,7 +40,7 @@ class PGETMonitor:
             A_t:     instantaneous ambiguity score
             delta_h: belief drift ||h_t - h_{t-1}||_2
         Returns:
-            truncate: bool — True if episode should be terminated now
+            truncate: bool, True if episode should be terminated now
         """
         if not self.enabled:
             return False

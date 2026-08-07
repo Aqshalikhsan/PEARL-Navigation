@@ -1,5 +1,5 @@
 """
-PPO Agent — integrates CNN + HAA-UQ + LSTM + PI-CMDR + Actor + Critic.
+PPO Agent, integrates CNN + HAA-UQ + LSTM + PI-CMDR + Actor + Critic.
 
 Implements the full PEARL-Nav forward pass:
   o_t → CNN → HAA-UQ → LSTM → PI-CMDR Fusion → s_t → pi_PPO(a_t | s_t)
@@ -83,9 +83,9 @@ class PEARLNavAgent(nn.Module):
         Full perception → latent state encoding.
 
         Args:
-            obs:         (B, 3, H, W)  — current frame
-            obs_next:    (B, 3, H, W)  — next frame (for PI-CMDR, None ok)
-            action_prev: (B, 2)        — previous action (for PI-CMDR)
+            obs:         (B, 3, H, W), current frame
+            obs_next:    (B, 3, H, W): next frame (for PI-CMDR, None ok)
+            action_prev: (B, 2), previous action (for PI-CMDR)
             hidden:      (h, c) LSTM state
         Returns:
             s_t:       (B, latent_dim)

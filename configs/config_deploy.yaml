@@ -48,7 +48,7 @@ control:
   max_yaw_rate: 120.0               # deg/s
   inference_hz: 30                  # target inference frequency
   action_smoothing: 0.7             # EMA smoothing alpha for action output
-  min_obstacle_dist: 0.5            # emergency stop threshold (m) — from telemetry
+  min_obstacle_dist: 0.5            # emergency stop threshold (m), from telemetry
 
 safety:
   enable_emergency_stop: true

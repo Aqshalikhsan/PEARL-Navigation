@@ -1,5 +1,5 @@
 """
-Video Stream Capture — decodes H.264 feed from VTX/VRX via FFmpeg.
+Video Stream Capture, decodes H.264 feed from VTX/VRX via FFmpeg.
 Provides a thread-safe frame queue for real-time inference.
 """
 
@@ -68,7 +68,7 @@ class VideoStreamCapture:
         """
         try:
             frame = self.q.get(timeout=timeout)
-            # Drain stale frames — keep only latest
+            # Drain stale frames, keep only latest
             while not self.q.empty():
                 frame = self.q.get_nowait()
             return frame
@@ -85,7 +85,7 @@ class VideoStreamCapture:
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
         if not cap.isOpened():
-            print(f"[VideoStream] cv2 failed — trying FFmpeg subprocess...")
+            print(f"[VideoStream] cv2 failed, trying FFmpeg subprocess...")
             self._ffmpeg_loop()
             return
 

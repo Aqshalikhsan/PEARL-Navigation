@@ -1,5 +1,5 @@
 """
-AirSim Environment Wrapper — Gym-compatible interface for PEARL-Nav.
+AirSim Environment Wrapper: Gym-compatible interface for PEARL-Nav.
 
 Connects to UE4.27 + AirSim, provides:
   - step(action) → obs, reward, done, info
@@ -23,7 +23,7 @@ try:
     AIRSIM_AVAILABLE = True
 except ImportError:
     AIRSIM_AVAILABLE = False
-    print("[AirSimEnv] WARNING: airsim not installed — mock mode active.")
+    print("[AirSimEnv] WARNING: airsim not installed, mock mode active.")
 
 from envs.reward import RewardCalculator
 
@@ -111,7 +111,7 @@ class AirSimEnv(gym.Env):
             self.client.armDisarm(True, self.vehicle)
             print(f"[AirSimEnv] Connected to {host}:{port}")
         except Exception as e:
-            print(f"[AirSimEnv] Connection failed: {e} — running in mock mode.")
+            print(f"[AirSimEnv] Connection failed: {e}, running in mock mode.")
             self.client = None
 
     # ── Gymnasium interface ──────────────────────────────────────────────
@@ -294,7 +294,7 @@ class AirSimEnv(gym.Env):
         return np.random.randint(0, 255, (self.img_h, self.img_w, 3), dtype=np.uint8)
 
     def _get_obs_and_depth(self):
-        """Return (rgb, depth) pair — used for PI-CMDR training data collection."""
+        """Return (rgb, depth) pair, used for PI-CMDR training data collection."""
         if self.client:
             responses = self.client.simGetImages(
                 [
