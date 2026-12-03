@@ -100,7 +100,7 @@ jobs:
                  --cov=perception --cov-report=xml:coverage-perception.xml
 
       - name: Upload coverage
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v7
         with:
           files: coverage-perception.xml
           flags: perception
@@ -139,7 +139,7 @@ jobs:
                  --cov=policy --cov-report=xml:coverage-policy.xml
 
       - name: Upload coverage
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v7
         with:
           files: coverage-policy.xml
           flags: policy
@@ -178,7 +178,7 @@ jobs:
                  --cov=training --cov-report=xml:coverage-training.xml
 
       - name: Upload coverage
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v7
         with:
           files: coverage-training.xml
           flags: training
@@ -216,7 +216,7 @@ jobs:
                  --cov=. --cov-report=xml:coverage-integration.xml
 
       - name: Upload coverage
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v7
         with:
           files: coverage-integration.xml
           flags: integration
